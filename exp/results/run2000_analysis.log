@@ -1,0 +1,50 @@
+positions: train 50,205  val-cal 5,465  val-tau 5,342  test 10,483
+Stage A: fitting (train) and selecting (val-cal)
+  L0: lam=1e-05:0.7740 lam=0.0001:0.7697 lam=0.001:0.7621 lam=0.01:0.7522  -> lam*=1e-05
+  L1: lam=1e-05:0.7778 lam=0.0001:0.7733 lam=0.001:0.7647 lam=0.01:0.7543  -> lam*=1e-05
+  L2: lam=1e-05:0.7974 lam=0.0001:0.7935 lam=0.001:0.7830 lam=0.01:0.7670  -> lam*=1e-05
+  L3: lam=1e-05:0.8232 lam=0.0001:0.8222 lam=0.001:0.8146 lam=0.01:0.7920  -> lam*=1e-05
+  L4: lam=1e-05:0.8695 lam=0.0001:0.8692 lam=0.001:0.8656 lam=0.01:0.8472  -> lam*=1e-05
+  L5: lam=1e-05:0.9617 lam=0.0001:0.9616 lam=0.001:0.9606 lam=0.01:0.9531  -> lam*=1e-05
+  L6: lam=1e-05:0.9504 lam=0.0001:0.9503 lam=0.001:0.9497 lam=0.01:0.9447  -> lam*=1e-05
+  L7: lam=1e-05:0.9422 lam=0.0001:0.9421 lam=0.001:0.9416 lam=0.01:0.9372  -> lam*=1e-05
+  selected layer L* = 5 (val-cal sq 0.9617)
+Stage B: tau calibration on val-tau
+  piece-claims @ 99.0%: tau=0.1160392090678215
+  piece-claims @ 99.9%: tau=0.14608462154865265
+  empty-claims @ 99.0%: tau=0.14268000423908234
+  empty-claims @ 99.9%: tau=0.2666074335575104
+Asserts:
+  released probe on 680 val-cal positions: 0.9893 (must be >= 0.90)
+  all asserts green
+Stage C: test pass (single)
+  majority floor: 0.6780
+  L0: sq 0.7773 [0.7726797931529854, 0.7818353856330807]  exact 0.0423  occ 0.4967
+  L1: sq 0.7812 [0.7765411588989534, 0.7852082638245722]  exact 0.0453  occ 0.5060
+  L2: sq 0.8000 [0.7953676923255426, 0.8045164902594034]  exact 0.0598  occ 0.5480
+  L3: sq 0.8242 [0.8199493596317661, 0.828301780699312]  exact 0.0838  occ 0.5968
+  L4: sq 0.8710 [0.8680459813197823, 0.87477337334667]  exact 0.1063  occ 0.7093
+  L5: sq 0.9623 [0.9604787724769616, 0.9641698670254895]  exact 0.3048  occ 0.9053
+  L6: sq 0.9505 [0.9487916064335272, 0.9525929644923335]  exact 0.2288  occ 0.8742
+  L7: sq 0.9411 [0.938857031709696, 0.9433442255463143]  exact 0.1931  occ 0.8549
+  shuffle control: 0.6764 (must be <= majority+0.02 = 0.6980)
+  released: sq 0.9876 exact 0.6087 agreement 0.9683
+  transfer piece@99.0%: {'tau': 0.1160392090678215, 'n_accepted': 215402, 'precision': 0.9893130054502743, 'coverage': 0.9446171792431731}
+  transfer piece@99.9%: {'tau': 0.14608462154865265, 'n_accepted': 179071, 'precision': 0.9989892277364845, 'coverage': 0.7852923506014533}
+  transfer empty@99.0%: {'tau': 0.14268000423908234, 'n_accepted': 401173, 'precision': 0.9901364249338814, 'coverage': 0.9058257184209754}
+  transfer empty@99.9%: {'tau': 0.2666074335575104, 'n_accepted': 346, 'precision': 0.9971098265895953, 'coverage': 0.0007812482359821261}
+  taxonomy: {'missing': 18851, 'hallucinated': 2140, 'wrong_type_same_color': 4199, 'wrong_color': 126, 'total_wrong_squares': 25316}  wrong positions 7,288  stale 9
+  stratum move:1-5: n=1,500 sq=0.9988 exact=0.9427
+  stratum move:6-10: n=1,500 sq=0.9925 exact=0.6987
+  stratum move:11-20: n=2,899 sq=0.9683 exact=0.2208
+  stratum move:21-40: n=3,510 sq=0.9370 exact=0.0256
+  stratum move:41+: n=1,074 sq=0.9354 exact=0.0028
+  stratum material:<=8: n=453 sq=0.9455 exact=0.0110
+  stratum material:9-16: n=1,715 sq=0.9373 exact=0.0093
+  stratum material:17-24: n=2,959 sq=0.9430 exact=0.0669
+  stratum material:25-32: n=5,356 sq=0.9823 exact=0.5556
+  surprisal exact: n=3,195 mean=0.6216 CI [0.6009975075721741, 0.6408175230026245]
+  surprisal wrong: n=7,288 mean=0.5339 CI [0.5197523236274719, 0.5464913249015808]
+  surprisal stale: n=9 mean=0.5335 CI [0.23426532745361328, 0.8119929432868958]
+  OLS exact coef -0.0662 CI [-0.10073747571254978, -0.03398777407247286]
+wrote results/run2000/metrics.json

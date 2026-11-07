@@ -1,0 +1,145 @@
+"""Stage 3: AV SFT training loop. train.py [--tiny] runs the Verbalizer SFT.
+
+Logs a jsonl training curve; checkpoints adapters+P; greedy-generates a few
+val captions at each eval so degeneration is visible early.
+"""
+import argparse, json, math, os, time
+import numpy as np
+import torch
+
+from model import Verbalizer, QWEN
+
+
+def batches(n, bs, seed, epochs):
+    rng = np.random.default_rng(seed)
+    for _ in range(epochs):
+        idx = rng.permutation(n)
+        for i in range(0, n, bs):
+            yield idx[i:i + bs]
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--data', default='sft_data')
+    ap.add_argument('--out', default='runs/av_sft')
+    ap.add_argument('--tiny', action='store_true', help='smoke test: tiny GPT2, char tokenizer')
+    ap.add_argument('--model', default=QWEN)
+    ap.add_argument('--K', type=int, default=16)
+    ap.add_argument('--lora_r', type=int, default=32)
+    ap.add_argument('--bs', type=int, default=16)
+    ap.add_argument('--accum', type=int, default=4)
+    ap.add_argument('--lr_p', type=float, default=1e-3)
+    ap.add_argument('--lr_lm', type=float, default=1e-4)
+    ap.add_argument('--max_steps', type=int, default=8000)
+    ap.add_argument('--epochs', type=int, default=2)
+    ap.add_argument('--eval_every', type=int, default=500)
+    ap.add_argument('--seed', type=int, default=0)
+    args = ap.parse_args()
+    torch.manual_seed(args.seed)
+    os.makedirs(args.out, exist_ok=True)
+    dev = 'cuda' if torch.cuda.is_available() else 'cpu'
+    # Turing (2080 Ti, sm_75) has no bf16: fall back to fp16 + GradScaler
+    fp16 = dev == 'cuda' and torch.cuda.get_device_capability()[0] < 8
+    dtype = torch.float32 if dev == 'cpu' else (torch.float16 if fp16 else torch.bfloat16)
+    print(f'device: {dev}  dtype: {dtype}  tiny: {args.tiny}', flush=True)
+
+    acts = {s: np.load(f'{args.data}/acts_{s}.npy') for s in ['train', 'val']}
+    caps = {s: [json.loads(l)['caption'] for l in open(f'{args.data}/captions_{s}.jsonl')]
+            for s in ['train', 'val']}
+    ns = np.load(f'{args.data}/norm_stats.npz')
+
+    model = Verbalizer(model_name=args.model, K=args.K, lora_r=args.lora_r,
+                       tiny=args.tiny, dtype=dtype).to(dev)
+    model.set_norm(ns['mean'], ns['std'])
+    tok = model.tokenizer
+    print(f'd_model={model.d_model} vocab={tok.vocab_size} K={model.K}', flush=True)
+
+    def encode(batch_texts):
+        enc = tok(batch_texts, return_tensors='pt', padding=True,
+                  truncation=True, max_length=256 if args.tiny else 160)
+        if args.tiny:  # char tokenizer: append eos manually
+            ids = torch.cat([enc['input_ids'],
+                             torch.full((len(batch_texts), 1), model.eos_id, dtype=torch.long)], 1)
+            mask = torch.cat([enc['attention_mask'],
+                              torch.ones(len(batch_texts), 1, dtype=torch.long)], 1)
+        else:
+            ids, mask = enc['input_ids'], enc['attention_mask']
+        return ids.to(dev), mask.to(dev)
+
+    params = [{'params': model.P.parameters(), 'lr': args.lr_p},
+              {'params': (model.lm.parameters() if args.tiny else
+                          [p for p in model.lm.parameters() if p.requires_grad]),
+               'lr': args.lr_lm}]
+    opt = torch.optim.AdamW(params, weight_decay=0.01)
+    scaler = torch.amp.GradScaler(dev, enabled=fp16)
+    sched = torch.optim.lr_scheduler.OneCycleLR(
+        opt, max_lr=[args.lr_p, args.lr_lm], total_steps=args.max_steps,
+        pct_start=0.03, anneal_strategy='cos')
+
+    curve = open(f'{args.out}/curve.jsonl', 'a')
+    best_val = math.inf
+    step = 0
+    t0 = time.time()
+
+    def evaluate():
+        model.eval()
+        tot, ntok, ncorr = 0.0, 0, 0
+        with torch.inference_mode():
+            for i in range(0, min(len(caps['val']), 2048), args.bs):
+                rows = range(i, min(i + args.bs, len(caps['val'])))
+                ids, mask = encode([caps['val'][j] for j in rows])
+                x = torch.from_numpy(acts['val'][list(rows)].astype(np.float32)).to(dev)
+                with torch.autocast(dev, dtype=dtype, enabled=dev == 'cuda'):
+                    loss, logits = model(x, ids, mask)
+                tot += loss.item() * ids.shape[0]
+                pred = logits[:, model.K - 1:-1].argmax(-1)
+                tgt = ids.masked_fill(mask == 0, -100)
+                ncorr += ((pred == ids) & (mask == 1)).sum().item()
+                ntok += mask.sum().item()
+        # greedy sample for eyeballing (guarded: a sample must not kill training)
+        rows = list(range(0, 4))
+        x = torch.from_numpy(acts['val'][rows].astype(np.float32)).to(dev)
+        try:
+            sample = model.generate(x, max_new_tokens=60)[0]
+        except torch.OutOfMemoryError:
+            torch.cuda.empty_cache()
+            sample = '<oom during sample generation>'
+        torch.cuda.empty_cache()
+        model.train()
+        return tot / min(len(caps['val']), 2048), ncorr / ntok, sample[:200]
+
+    for idx in batches(len(caps['train']), args.bs, args.seed, args.epochs):
+        if step >= args.max_steps:
+            break
+        ids, mask = encode([caps['train'][j] for j in idx])
+        x = torch.from_numpy(acts['train'][idx].astype(np.float32)).to(dev)
+        with torch.autocast(dev, dtype=dtype, enabled=dev == 'cuda'):
+            loss, _ = model(x, ids, mask)
+        scaler.scale(loss / args.accum).backward()
+        if step % args.accum == args.accum - 1:
+            scaler.unscale_(opt)
+            torch.nn.utils.clip_grad_norm_(model.trainable_parameters(), 1.0)
+            scaler.step(opt)
+            scaler.update()
+            sched.step()
+            opt.zero_grad(set_to_none=True)
+        if step % 100 == 0:
+            curve.write(json.dumps({'step': step, 'train_ce': loss.item(),
+                                    'elapsed': time.time() - t0}) + '\n')
+            curve.flush()
+            print(f'step {step} ce {loss.item():.4f} {time.time()-t0:.0f}s', flush=True)
+        if step % args.eval_every == 0 or step == args.max_steps - 1:
+            vce, vacc, sample = evaluate()
+            curve.write(json.dumps({'step': step, 'val_ce': vce, 'val_tok_acc': vacc}) + '\n')
+            curve.flush()
+            print(f'  VAL step {step} ce {vce:.4f} tok_acc {vacc:.4f} sample: {sample!r}', flush=True)
+            if vce < best_val:
+                best_val = vce
+                model.save(f'{args.out}/best')
+        step += 1
+    model.save(f'{args.out}/final')
+    print(f'done. best val ce {best_val:.4f}. saved {args.out}/best and /final', flush=True)
+
+
+if __name__ == '__main__':
+    main()

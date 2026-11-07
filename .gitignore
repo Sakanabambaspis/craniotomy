@@ -1,0 +1,17 @@
+# third-party code and course materials never leave this machine
+repo/
+
+# binary artifacts: checkpoints, datasets, activations, environments
+# (all regenerable via the documented commands; metrics.json/curve.jsonl kept)
+*.npy
+*.npz
+*.pkl
+*.pt
+*.pth
+exp/.venv/
+__pycache__/
+*.pyc
+.venv/
+exp/data/
+exp/sft/runs/av_sft/best/
+*.safetensors

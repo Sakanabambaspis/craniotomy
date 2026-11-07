@@ -1,0 +1,137 @@
+"""Verbalizer: activation -> caption. P projection + LoRA-tuned causal LM.
+
+The ONLY input is the projected activation (soft-token prefix); no move
+tokens, no prompt text — context-leakage control is structural.
+"""
+import json
+import numpy as np
+import torch
+import torch.nn as nn
+
+QWEN = 'Qwen/Qwen2.5-0.5B-Instruct'
+
+
+class CharTokenizer:
+    """Minimal HF-compatible char tokenizer for the tiny smoke test."""
+    eos_token = '|'
+    pad_token = '>'
+    eos_token_id = 92   # '|' -> ord(124)-32
+    pad_token_id = 62   # '>'
+    vocab_size = 96     # chr(32)..chr(126)
+
+    def _ids(self, text):
+        return [ord(c) - 32 for c in text if 32 <= ord(c) <= 126]
+
+    def __call__(self, texts, return_tensors='pt', padding=True, truncation=True,
+                 max_length=None):
+        ids = [self._ids(t)[: max_length - 1 if max_length else 10**6] for t in texts]
+        L = max(len(x) for x in ids)
+        input_ids = torch.full((len(ids), L), self.pad_token_id, dtype=torch.long)
+        attn = torch.zeros(len(ids), L, dtype=torch.long)
+        for i, x in enumerate(ids):
+            input_ids[i, :len(x)] = torch.tensor(x)
+            attn[i, :len(x)] = 1
+        return {'input_ids': input_ids, 'attention_mask': attn}
+
+    def decode(self, ids):
+        return ''.join(chr(i + 32) for i in ids if 0 <= i <= 94)
+
+
+class Verbalizer(nn.Module):
+    def __init__(self, model_name=QWEN, d_act=512, K=16, lora_r=32, lora_alpha=64,
+                 dtype=torch.bfloat16, tiny=False):
+        super().__init__()
+        from transformers import AutoModelForCausalLM, AutoTokenizer
+        from peft import LoraConfig, get_peft_model
+        self.tiny = tiny
+        if tiny:
+            from transformers import GPT2Config, GPT2LMHeadModel
+            cfg = GPT2Config(n_embd=64, n_layer=2, n_head=4, n_positions=256,
+                             vocab_size=96, resid_pdrop=0.0, attn_pdrop=0.0)
+            self.lm = GPT2LMHeadModel(cfg)
+            self.tokenizer = CharTokenizer()
+            self.eos_id = self.tokenizer.eos_token_id
+        else:
+            self.lm = AutoModelForCausalLM.from_pretrained(model_name, torch_dtype=dtype)
+            self.tokenizer = AutoTokenizer.from_pretrained(model_name)
+            if self.tokenizer.pad_token is None:
+                self.tokenizer.pad_token = self.tokenizer.eos_token
+        d_model = self.lm.config.hidden_size if not tiny else self.lm.config.n_embd
+        self.K = K
+        self.d_model = d_model
+        self.P = nn.Linear(d_act, K * d_model, bias=False)
+        nn.init.normal_(self.P.weight, std=0.02)
+        if not tiny:
+            lcfg = LoraConfig(r=lora_r, lora_alpha=lora_alpha, lora_dropout=0.05,
+                              target_modules=['q_proj', 'k_proj', 'v_proj', 'o_proj',
+                                              'gate_proj', 'up_proj', 'down_proj'],
+                              task_type='CAUSAL_LM')
+            self.lm = get_peft_model(self.lm, lcfg)
+        self.eos_id = self.tokenizer.eos_token_id
+
+    def prefix(self, x):
+        """x: (B,512) RAW activations -> (B,K,d_model) soft-token prefix."""
+        z = (x - self.norm_mean.to(x)) / self.norm_std.to(x)
+        return self.P(z).view(-1, self.K, self.d_model)
+
+    def set_norm(self, mean, std):
+        self.register_buffer('norm_mean', torch.as_tensor(mean, dtype=torch.float32))
+        self.register_buffer('norm_std', torch.as_tensor(std, dtype=torch.float32))
+
+    def forward(self, x, cap_ids, cap_mask):
+        """Teacher-forced CE on caption tokens (prefix positions are -100)."""
+        B, L = cap_ids.shape
+        pre = self.prefix(x.float()).to(self.lm_dtype())
+        cap_emb = self.lm.get_input_embeddings()(cap_ids)
+        inputs = torch.cat([pre, cap_emb], dim=1)
+        attn = torch.cat([torch.ones(B, self.K, device=x.device, dtype=cap_mask.dtype),
+                          cap_mask], dim=1)
+        labels = torch.cat([torch.full((B, self.K), -100, device=x.device, dtype=torch.long),
+                            cap_ids.masked_fill(cap_mask == 0, -100)], dim=1)
+        out = self.lm(inputs_embeds=inputs, attention_mask=attn, labels=labels)
+        return out.loss, out.logits
+
+    def lm_dtype(self):
+        p = next(self.lm.parameters())
+        return p.dtype
+
+    @torch.inference_mode()
+    def generate(self, x, max_new_tokens=140):
+        pre = self.prefix(x.float()).to(self.lm_dtype())
+        attn = torch.ones(x.shape[0], self.K, device=x.device, dtype=torch.long)
+        seq = self.lm.generate(inputs_embeds=pre, attention_mask=attn,
+                               max_new_tokens=max_new_tokens, do_sample=False,
+                               eos_token_id=self.eos_id, pad_token_id=self.eos_id)
+        texts = []
+        for row in seq:
+            ids = []
+            for t in row.tolist():
+                if t == self.eos_id:
+                    break
+                if t < self.tokenizer.vocab_size and t != self.tokenizer.pad_token_id:
+                    ids.append(t)
+            texts.append(self.tokenizer.decode(ids))
+        return texts
+
+    def trainable_parameters(self):
+        if self.tiny:
+            return list(self.P.parameters()) + list(self.lm.parameters())
+        return list(self.P.parameters()) + [p for p in self.lm.parameters() if p.requires_grad]
+
+    def save(self, out_dir):
+        import os
+        os.makedirs(out_dir, exist_ok=True)
+        torch.save({'P': self.P.state_dict(),
+                    'norm_mean': self.norm_mean, 'norm_std': self.norm_std,
+                    'K': self.K, 'tiny': self.tiny}, f'{out_dir}/verbalizer_P.pt')
+        if not self.tiny:
+            self.lm.save_pretrained(f'{out_dir}/adapters')
+
+    def load(self, out_dir):
+        ck = torch.load(f'{out_dir}/verbalizer_P.pt', map_location='cpu', weights_only=False)
+        self.P.load_state_dict(ck['P'])
+        self.set_norm(ck['norm_mean'], ck['norm_std'])
+        if not self.tiny:
+            from peft import PeftModel
+            base = self.lm.unload() if hasattr(self.lm, 'unload') else self.lm
+            self.lm = PeftModel.from_pretrained(base, f'{out_dir}/adapters')
