@@ -1,17 +1,15 @@
-# third-party code and course materials never leave this machine
+# third-party reference code never leaves this machine
 repo/
 
-# binary artifacts: checkpoints, datasets, activations, environments
-# (all regenerable via the documented commands; metrics.json/curve.jsonl kept)
-*.npy
-*.npz
-*.pkl
-*.pt
-*.pth
+# discarded pilot (provenance retained locally only)
+exp/results/test120/
+
+# raw corpora + big harvest arrays (README commands regenerate them)
+exp/data/
 exp/.venv/
+exp/harvest60.pt
+exp/results/**/*.npy
+exp/results/run_randominit/games.pkl
 __pycache__/
 *.pyc
 .venv/
-exp/data/
-exp/sft/runs/av_sft/best/
-*.safetensors

@@ -4,7 +4,6 @@
 \usepackage{graphicx}
 \usepackage{booktabs}
 \usepackage{verbatim}
-\usepackage{tcolorbox}
 \usepackage[colorlinks=true,linkcolor=blue,citecolor=blue,urlcolor=blue]{hyperref}
 \input{numbers.tex}
 \makeatletter
@@ -14,23 +13,21 @@
 
 \title{Craniotomy: Mid-Term Report\\[4pt]
 \large Validating the Faithfulness of Natural Language Autoencoders\\
-under Known Ground Truth --- Milestone 1: Subject Model and Probes}
+under Known Ground Truth. Milestone 1: Subject Model and Probes}
 \author{YANG Wenyu (REDACTED_ID)\\
-AIST4010/ESTR4140 Foundation of Applied Deep Learning, Fall 2026 --- Solo project}
+AIST4010/ESTR4140 Foundation of Applied Deep Learning, Fall 2026, solo project}
 \date{November 5, 2026}
 
 \begin{document}
 \maketitle
 
-\begin{tcolorbox}[title={What this report claims --- and does not claim},colback=gray!5]
-\textbf{Claims:} (1) the subject model is validated; (2) the linear-probe instrument is
-calibrated, with a measured error bar and stated coverage; (3) the subject's internal
-board errors are catalogued into a reservoir that the NLA stage will draw on.
-\textbf{Non-claims:} nothing about NLA descriptions (none trained yet); no
-subject-vs-verbalizer attribution (requires the NLA); no generalization claim (probe
-games are held out from \emph{probe} training, not guaranteed unseen by the
-\emph{subject}, which was trained on a 6\,GB Lichess corpus).
-\end{tcolorbox}
+\textbf{Claims and non-claims.} \textbf{Claims:} (1) the subject model is validated.
+(2) the linear-probe instrument is calibrated, with a measured error bar and stated
+coverage. (3) the subject's internal board errors are catalogued into a reservoir
+that the NLA stage will draw on. \textbf{Non-claims:} nothing about NLA descriptions
+(none trained yet), no subject-vs-verbalizer attribution (requires the NLA), no
+generalization claim (probe games are held out from probe training and not
+guaranteed unseen by the subject, which was trained on a 6\,GB Lichess corpus).
 
 \section{Status}
 
@@ -40,8 +37,8 @@ reimplemented as a standalone PyTorch loader, and validated behaviorally. Linear
 board-state probes were trained under a game-level split protocol with pre-registered
 analyses, evaluated once on held-out test games, and cross-checked against the
 original author's released probe. Training our own chess models from scratch
-(the proposal's second subject arm) is deferred to the NLA stage (Sec.~\ref{sec:nla});
-sparse autoencoders and Elo probes are deferred with it. This report is
+(the proposal's second subject arm) is deferred to the NLA stage (Sec.~\ref{sec:nla}).
+Sparse autoencoders and Elo probes are deferred with it. This report is
 probe-guaranteed content in the sense of the project ADR: none of its results depend
 on the NLA succeeding.
 
@@ -67,27 +64,28 @@ corpus (raw move-transcript CSV with Elo and result columns). We sample
 board ground truth, and probe at every ``white to move'' position: the character
 position of the dot preceding white's move, where the model's next token is the
 first character of that move. This yields \nPosTotal{} positions, split
-\emph{by game} into train / val-cal / val-$\tau$ / test = \nPosTrain{}
+by game into train / val-cal / val-$\tau$ / test = \nPosTrain{}
 / \nPosValcal{} / \nPosValtau{} / \nPosTest{} (70/15/15 by game, the validation
 games halved deterministically into calibration-selection and threshold-calibration
-roles). All board labels come from the rules library, never from any model.
+roles). All board labels come from the rules library and not from any model.
 
 \section{The probe instrument}
 
-Following the probing literature (Alain and Bengio 2016; Belinkov 2022), the probe
-is a deliberately \emph{linear} readout: one matrix $W \in \mathbb{R}^{512 \times
+Following the probing literature (Alain and Bengio 2016, Belinkov 2022), the probe
+is a deliberately linear readout: one matrix $W \in \mathbb{R}^{512 \times
 64 \times 13}$ mapping a single residual-stream activation to a 13-way decision per
 square (12 piece classes + blank). Linearity is the interpretability guarantee: if a
-linear map decodes the board, the information is simply encoded; a nonlinear probe
-could reconstruct the board from partial cues and would measure the probe, not the
-subject. We fit $W$ by ridge regression on train games; the regularization strength
-and the probed layer are selected on val-cal games only (Table~\ref{tab:layers}).
+linear map decodes the board, the information is simply encoded. A nonlinear probe
+could reconstruct the board from partial cues and would measure the probe and not
+the subject. We fit $W$ by ridge regression on train games. The regularization
+strength and the probed layer are selected on val-cal games only
+(Table~\ref{tab:layers}).
 
 \begin{table}[t]
 \centering\small
 \caption{Board decodability by layer (resid\_post), test games, single evaluation.
-sq = per-square accuracy (64 squares $\times$ \nPosTest{} positions), CI = game-level
-bootstrap 95\%; exact = all-64-squares-correct rate; occ = accuracy on occupied
+sq = per-square accuracy (64 squares $\times$ \nPosTest{} positions). CI = game-level
+bootstrap 95\%. exact = all-64-squares-correct rate. occ = accuracy on occupied
 squares only.}
 \label{tab:layers}
 \begin{tabular}{rccccc}
@@ -103,31 +101,31 @@ layer & $\lambda^*$ & sq & 95\% CI & exact & occ \\
 literature says it should: layer \layerBest{} reaches \sqBest{} per-square accuracy
 (95\% CI \sqBestCi), \exactBest{} exact-board match, and \sqOccBest{} on occupied
 squares, against a majority-class floor of \majorityFloor{}. Early layers sit near
-chance; late layers partially lose the representation (Fig.~\ref{fig:layers}).
+chance. Late layers partially lose the representation (Fig.~\ref{fig:layers}).
 Per-square accuracy is roughly uniform across the board with mild edge effects
 (Fig.~\ref{fig:heatmap}). For comparison, the original author's released layer-5
-probe --- trained on 20k games, gradient-descent CE --- scores \releasedSq{} sq /
+probe, trained on 20k games with gradient-descent CE, scores \releasedSq{} sq /
 \releasedExact{} exact on our test games and agrees with our probe on
 \releasedAgree{} of squares. The gap between the two probes is a data-quantity gap
-(2k vs 20k training games), not an architecture gap; it upper-bounds what more
+(2k vs 20k training games) and not an architecture gap. It upper-bounds what more
 probe-training data buys.
 
 \textbf{Controls.} Two controls bracket the result (Fig.~\ref{fig:layers}). With
 training labels randomly permuted, the probe collapses to \shuffleSq{} (chance
 floor \majorityFloor{}). The second control is the more interesting one: on a
-\emph{randomly initialized} checkpoint (same architecture, no training) the same
+randomly initialized checkpoint (same architecture, no training) the same
 pipeline still decodes \randinitSq{} per-square (best layer \randinitLayer,
-occupied-only \randinitOcc). This does \emph{not} collapse to majority, and should
+occupied-only \randinitOcc). This does not collapse to majority, and it should
 not: in any causal transformer the residual stream carries the input tokens
 themselves, and the board is a deterministic function of the prefix, so even
 untrained weights leak input-derived board information. The control therefore
-measures the \emph{input-leakage floor}: a flat $\approx$\randinitLzeroSq--\randinitSq{}
-across all layers with no mid-network peak, versus the trained subject's rise to
-\sqBest{} at layer \layerBest{} (and \sqOccBest{} on occupied squares against the
-control's \randinitOcc). The gap between those curves --- not decodability per se
---- is the learned board representation; the late-layer decay (subject only)
-additionally shows the representation being transformed as the network approaches
-its output.
+measures the input-leakage floor: a flat $\approx$\randinitLzeroSq{} to
+\randinitSq{} across all layers with no mid-network peak, versus the trained
+subject's rise to \sqBest{} at layer \layerBest{} (and \sqOccBest{} on occupied
+squares against the control's \randinitOcc). The gap between those curves, and
+not decodability per se, is the learned board representation. The late-layer decay
+(subject only) additionally shows the representation being transformed as the
+network approaches its output.
 
 \begin{figure}[t]
 \centering
@@ -143,13 +141,13 @@ layer.}
 \subsection{Calibration: from accuracy to usable verification}
 
 For the NLA stage, raw accuracy is the wrong quantity: a description claim will be
-checked at the level of \emph{one square}, and verification is only useful when it
+checked at the level of one square, and verification is only useful when it
 is almost always right. We therefore calibrate a confidence threshold $\tau$ on the
-val-$\tau$ games (never on test): a square-claim is \emph{claim-verified} when the
+val-$\tau$ games (and not on test): a square-claim is claim-verified when the
 probe's softmax confidence is at least $\tau$, with $\tau$ chosen as the smallest
 value achieving a target precision. Table~\ref{tab:calib} reports how these fixed
-thresholds transfer to test games, separately for \emph{piece-claims} (probe asserts
-a piece) and \emph{empty-claims} (probe asserts a blank square) --- a fabricated
+thresholds transfer to test games, separately for piece-claims (probe asserts
+a piece) and empty-claims (probe asserts a blank square). A fabricated
 piece and a missed one are different failures, and the NLA stage must see both
 numbers.
 
@@ -170,13 +168,13 @@ empty & 99.9\% & \tauEmptyNnn & \precEmptyNnn & \covEmptyNnn \\
 \end{tabular}
 \end{table}
 
-The confidence score transfers usefully for piece-claims --- at the 99.9\% target,
-piece-claims verify at their target precision with \covPieceNnn{} coverage --- but
-not for empty-claims at the strictest target: the calibrated $\tau$ accepts only
-0.1\% of empty-claims on test (and their precision still lands just under target),
-because the confidence distribution for predicted blanks is compressed near the
-top. We report the transfer numbers as they are rather than re-tuning on test; the
-reliability diagram (Fig.~\ref{fig:reliability}) is the honest picture. The
+The confidence score transfers usefully for piece-claims. At the 99.9\% target,
+piece-claims verify at their target precision with \covPieceNnn{} coverage. It does
+not transfer for empty-claims at the strictest target: the calibrated $\tau$ accepts
+only 0.1\% of empty-claims on test (and their precision still lands just under
+target), because the confidence distribution for predicted blanks is compressed near
+the top. We report the transfer numbers as they are rather than re-tuning on test.
+The reliability diagram (Fig.~\ref{fig:reliability}) is the honest picture. The
 practical consequence for the NLA stage: fabricated-piece claims (the
 hallucination metric) can be verified at high precision and high coverage, while
 absence claims should be verified at the 99\% tier.
@@ -197,7 +195,7 @@ next move by probe-correctness group.}
 Where the probe is wrong, the NLA stage will face its hardest cases, so the wrong
 positions are catalogued rather than discarded. Of \nPosTest{} test positions,
 \nWrongPositions{} have at least one wrong square (mean Hamming distance
-\hammingBest{} among wrong positions); \taxTotalWrongSq{} square-claims are wrong in
+\hammingBest{} among wrong positions). \taxTotalWrongSq{} square-claims are wrong in
 total, decomposing as:
 
 \begin{itemize}\setlength\itemsep{0pt}
@@ -208,10 +206,10 @@ total, decomposing as:
 \item \textbf{Stale one-ply} (probe outputs the board one move earlier): \nStale{}
 \end{itemize}
 
-Accuracy falls with game length --- opening positions are near-perfect, middlegame
-positions carry almost all the error (Table~\ref{tab:strata}) --- and rises again
-in material-poor endgames where most squares are empty. This is the reservoir the
-NLA stage needs: the trained subject is almost always right, so \emph{inherited}
+Accuracy falls with game length. Opening positions are near-perfect, middlegame
+positions carry almost all the error (Table~\ref{tab:strata}), and accuracy rises
+again in material-poor endgames where most squares are empty. This is the reservoir
+the NLA stage needs: the trained subject is almost always right, so inherited
 error cases (the model's own wrong belief, faithfully verbalized) are scarce in
 natural games. The from-scratch training arm (Sec.~\ref{sec:nla}) exists precisely
 to manufacture early-training checkpoints where internal boards are wrong more
@@ -242,22 +240,22 @@ should coincide with elevated surprise at the actual next move. We measure the
 teacher-forced surprisal (nats/character) of the move actually played, averaged
 over its characters, at every test position.
 
-\textbf{Result.} Raw group means are confounded and run in the \emph{opposite}
+\textbf{Result.} Raw group means are confounded and run in the opposite
 direction to the controlled estimate: exact-board positions show mean surprisal
 \surpExactMean{} (n=\surpExactN) vs \surpWrongMean{} (n=\surpWrongN) for
 wrong-board positions, but wrong-board positions concentrate in long middlegame
 moves whose per-character surprisal is mechanically lower (longer move strings
-amortize their predictable characters). The pre-registered regression --- surprisal
-on exact-vs-wrong with move number, material, and move length as controls ---
+amortize their predictable characters). The pre-registered regression (surprisal
+on exact-vs-wrong with move number, material, and move length as controls)
 gives an exact-board coefficient of \olsExact{} (95\% game-bootstrap CI
 \olsExactCi): after controls, positions where the probe's board is wrong carry
 about 12\% higher surprisal at the actual next move than board-exact positions.
-Read plainly: probe error is not uniformly distributed readout noise; it
+Read plainly: probe error is not uniformly distributed readout noise. It
 concentrates where the subject itself is uncertain, which is exactly the
 inherited-error signal the faithfulness study needs. The claim is correlational
---- surprisal is measured on the same subject, and unmeasured difficulty factors
-could drive both --- and is stated as such. The stale-one-ply subgroup has
-n=\nStale{} ($<$100), underpowered per the pre-registration; we report the count
+(surprisal is measured on the same subject, and unmeasured difficulty factors
+could drive both) and is stated as such. The stale-one-ply subgroup has
+n=\nStale{} ($<$100), underpowered per the pre-registration. We report the count
 and make no claim about it.
 
 \section{Contamination audit}\label{sec:contam}
@@ -267,53 +265,53 @@ proves nothing. Protocol actually used for every number above:
 
 \begin{itemize}\setlength\itemsep{0pt}
 \item \textbf{Game-level split, frozen before probing} (seed 0, recorded in
-\texttt{games.pkl}); disjointness machine-asserted before any test evaluation.
+\texttt{games.pkl}). Disjointness machine-asserted before any test evaluation.
 \item \textbf{Role-separated validation:} layer/$\lambda$ selected on val-cal
-games; $\tau$ calibrated on val-$\tau$ games (a disjoint half of the validation
-games); test games opened exactly once, by a single analysis script whose output is
-\texttt{metrics.json}; every number in this report is generated from that file by
+games. $\tau$ calibrated on val-$\tau$ games (a disjoint half of the validation
+games). Test games opened exactly once, by a single analysis script whose output is
+\texttt{metrics.json}. Every number in this report is generated from that file by
 script, none typed by hand.
 \item \textbf{The probe never teaches what it grades.} In the NLA stage the
-verbalizer's warm-start captions will be written from \emph{board truth} (the game
-record), never from probe outputs, so the verbalizer cannot inherit this
-instrument's errors; the probe serves only as the independent verification channel
+verbalizer's warm-start captions will be written from board truth (the game
+record) and not from probe outputs, so the verbalizer cannot inherit this
+instrument's errors. The probe serves only as the independent verification channel
 and stratifier. Any probe-distilled caption arm, if ever trained, will be graded by
 a probe trained on disjoint games and labeled as such.
 \item \textbf{Stated caveat:} the subject itself was trained on a 6\,GB Lichess
 corpus that likely contains our probe games. Our games are held out from probe
-training, not guaranteed unseen by the subject. All results therefore concern
-\emph{decodability of the subject's representation}, not the subject's
+training and not guaranteed unseen by the subject. All results therefore concern
+decodability of the subject's representation and not the subject's
 generalization.
 \item \textbf{Pilot discipline:} a 120-game pipeline pilot was run for engineering
-validation only; its numbers are excluded from this report (files retained for
+validation only. Its numbers are excluded from this report (files retained for
 provenance).
 \end{itemize}
 
-\section{Plan for the NLA stage (Nov 6 -- Dec 2)}\label{sec:nla}
+\section{Plan for the NLA stage (Nov 6 to Dec 2)}\label{sec:nla}
 
 \textbf{Gates before any round-trip training} (per the project ADR):
-(A)~\emph{channel test} --- reconstruct activations from probe-written captions to
-measure whether the caption register can carry the information;
-(B)~\emph{warm-start test} --- supervised caption accuracy of the verbalizer on
+(A)~the channel test, reconstruct activations from probe-written captions to
+measure whether the caption register can carry the information.
+(B)~the warm-start test, supervised caption accuracy of the verbalizer on
 ground-truth captions, the empirical answer to ``is 0.5B enough to read this
 vector?'' (DeLeeuw 2026 and the nla-kth FVE $\approx$ 3\% report are the external
 warnings).
 
 \textbf{Design inherited from this milestone:} verbalization targets are restricted
-to probe-rich positions (claim-verified squares at layer \layerBest{}); captions
-are written from board truth; the verification channel is this report's calibrated
-probe with its measured coverage (Table~\ref{tab:calib}); error attribution
+to probe-rich positions (claim-verified squares at layer \layerBest{}). Captions
+are written from board truth. The verification channel is this report's calibrated
+probe with its measured coverage (Table~\ref{tab:calib}). Error attribution
 (inherited vs verbalizer hallucination) is valid on claim-verified squares.
-Escalation ladder: Qwen2.5-0.5B $\rightarrow$ 1.5B $\rightarrow$ 3B, escalating
-only on gate evidence; a from-scratch narrow-register caption decoder runs as the
-capacity-guaranteed arm. The from-scratch \emph{subject} training arm (checkpoints
+Escalation ladder: Qwen2.5-0.5B, then 1.5B, then 3B, escalating
+only on gate evidence. A from-scratch narrow-register caption decoder runs as the
+capacity-guaranteed arm. The from-scratch subject training arm (checkpoints
 at fractions of full training) supplies the inherited-error reservoir that natural
 games starve us of.
 
-\textbf{Schedule:} Nov 6--15 gates A/B and captioner; Nov 16--29 round-trip
-training iterations; Nov 30--Dec 2 verification sweep and presentation prep;
-final report Dec 10. Compute: the probe stage ran entirely on a laptop CPU
-($\sim$15 min harvest + $\sim$5 min analysis); the NLA stage needs the CSE cluster
+\textbf{Schedule:} Nov 6 to 15, gates A/B and captioner. Nov 16 to 29, round-trip
+training iterations. Nov 30 to Dec 2, verification sweep and presentation prep.
+Final report Dec 10. Compute: the probe stage ran entirely on a laptop CPU
+($\sim$15 min harvest and $\sim$5 min analysis). The NLA stage needs the CSE cluster
 or Kaggle T4s (nla-kth precedent: full pipeline in $\sim$3\,h on 2$\times$T4).
 
 \section{Reproduction}
@@ -322,19 +320,19 @@ One command per stage, all under \texttt{project/exp/}:
 
 \begin{quote}\small\ttfamily
 python run\_experiment.py -{}-n 2000 -{}-out results/run2000\\
-\quad (sample, split, harvest; $\sim$15 min CPU)\\[2pt]
+\quad (sample, split, harvest, $\sim$15 min CPU)\\[2pt]
 python analyze.py -{}-run results/run2000\\
-\quad (single-pass analysis with asserts; writes metrics.json)\\[2pt]
+\quad (single-pass analysis with asserts, writes metrics.json)\\[2pt]
 python run\_experiment.py -{}-n 2000 -{}-out results/run\_randominit\\
 \qquad -{}-ckpt data/randominit8.pt\\
 python analyze.py -{}-run results/run\_randominit -{}-no-released\\
 \quad (random-init control)\\[2pt]
 python figures.py\\
-python report/gen_numbers.py\\
+python report/gen\_numbers.py\\
 tectonic report/midreport.tex
 \end{quote}
 Seeds, $\lambda$ grids, bootstrap counts and the full per-layer selection table are
-recorded in \texttt{metrics.json}; the pilot's artifacts are retained under
+recorded in \texttt{metrics.json}. The pilot's artifacts are retained under
 \texttt{results/test120/} but excluded from all reported numbers.
 
 \section*{AI-use acknowledgement}
@@ -342,23 +340,23 @@ recorded in \texttt{metrics.json}; the pilot's artifacts are retained under
 AI tools (ZCode, GLM) were used for: pipeline code (data loading, probe fitting,
 analysis scripts, figures), running the experiments, and drafting this report from
 \texttt{metrics.json}. The experimental design, the validity protocol, and all
-conclusions were decided by the student; the own-version write-up accompanies this
+conclusions were decided by the student. The own-version write-up accompanies this
 polished version per the course AI policy.
 
 \begin{thebibliography}{9}\small
-\bibitem{karvonen} Karvonen, A. \emph{Emergent World Models and Latent Variable
-Estimation in Chess-Playing Language Models.} COLM 2024, arXiv:2403.15498.
+\bibitem{karvonen} Karvonen, A. Emergent World Models and Latent Variable
+Estimation in Chess-Playing Language Models. COLM 2024, arXiv:2403.15498.
 Checkpoints and data: huggingface.co/adamkarvonen.
-\bibitem{nla} Fraser-Taliente, K., et al. \emph{Natural Language Autoencoders
-Produce Unsupervised Explanations of LLM Activations.} Transformer Circuits
+\bibitem{nla} Fraser-Taliente, K., et al. Natural Language Autoencoders
+Produce Unsupervised Explanations of LLM Activations. Transformer Circuits
 Thread, May 2026.
-\bibitem{alain} Alain, G., Bengio, Y. \emph{Understanding Intermediate Layers
-Using Linear Classifier Probes.} ICLR 2017 workshop, arXiv:1610.01644.
-\bibitem{belinkov} Belinkov, Y. \emph{Probing Classifiers: Promises, Shortcomings,
-and Advances.} Computational Linguistics 48(1), 2022.
+\bibitem{alain} Alain, G., Bengio, Y. Understanding Intermediate Layers
+Using Linear Classifier Probes. ICLR 2017 workshop, arXiv:1610.01644.
+\bibitem{belinkov} Belinkov, Y. Probing Classifiers: Promises, Shortcomings,
+and Advances. Computational Linguistics 48(1), 2022.
 \bibitem{deleeuw} DeLeeuw, C. Activation-verbalizer model card
 (Solshine/gemma-4-e2b-nla-L23), HuggingFace, 2026.
-\bibitem{nlakth} mohamedibrahim26. \emph{nla-kth: NLA on a Small Open Model.}
+\bibitem{nlakth} mohamedibrahim26. nla-kth: NLA on a Small Open Model.
 GitHub, 2026.
 \end{thebibliography}
 
