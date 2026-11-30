@@ -14,3 +14,12 @@ __pycache__/
 *.pyc
 .venv/
 exp/report/slides/node_modules/
+exp/report/slides/render/
+exp/report/slides/craniotomy-talk.pptx
+exp/results/logs/
+exp/report/slides/package-lock.json
+exp/report/slides/package.json
+exp/results/run2000/labels_*.npy
+exp/results/run2000/labels_*.npz
+exp/sft/sft_data_v2/
+exp/data/
