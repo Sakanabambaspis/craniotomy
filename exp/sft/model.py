@@ -101,12 +101,18 @@ class Verbalizer(nn.Module):
         return p.dtype
 
     @torch.inference_mode()
-    def generate(self, x, max_new_tokens=140):
+    def generate(self, x, max_new_tokens=140, do_sample=False, temperature=1.0, top_p=1.0):
+        was_training = self.lm.training
+        self.lm.eval()   # no LoRA dropout while sampling
         pre = self.prefix(x.float()).to(self.lm_dtype())
         attn = torch.ones(x.shape[0], self.K, device=x.device, dtype=torch.long)
+        kw = dict(top_p=top_p, temperature=temperature) if do_sample else {}
         seq = self.lm.generate(inputs_embeds=pre, attention_mask=attn,
-                               max_new_tokens=max_new_tokens, do_sample=False,
-                               eos_token_id=self.eos_id, pad_token_id=self.eos_id)
+                               max_new_tokens=max_new_tokens, do_sample=do_sample,
+                               eos_token_id=self.eos_id,
+                               pad_token_id=self.eos_id, **kw)
+        if was_training:
+            self.lm.train()
         texts = []
         for row in seq:
             ids = []
