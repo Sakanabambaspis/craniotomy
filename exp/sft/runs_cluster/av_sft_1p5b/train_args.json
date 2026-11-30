@@ -1,0 +1,17 @@
+{
+  "data": "sft_data",
+  "out": "runs/av_sft_1p5b",
+  "tiny": false,
+  "model": "Qwen/Qwen2.5-1.5B-Instruct",
+  "K": 16,
+  "lora_r": 32,
+  "bs": 8,
+  "accum": 1,
+  "lr_p": 0.001,
+  "lr_lm": 0.0001,
+  "max_steps": 3000,
+  "epochs": 6,
+  "eval_every": 250,
+  "seed": 0,
+  "grad_ckpt": false
+}

@@ -1,0 +1,14 @@
+[
+  "White to move. White: K g1, Q g3, R a1, R e2, B g2, pawns a2 b2 c3 d3 e4 f2 g3. Black: K h8, Q f6, R a8, R f8, N h5, pawns a7 b7 d6 e5 f7 g7 h7. Material: black +1",
+  "White to move. White: K g1, Q e2, R a1, R f1, B c1, B e3, N c3, pawns a3 c4 d5 e4 f3 g2 h2. Black: K g8, Q h6, R a8, R f8, B e6, N e7, pawns a7 b7 d6 e5 f7 g7 h7. Material: level",
+  "White to move. White: K e1, Q d1, R a1, R h1, B c4, B g5, N c3, N f3, pawns a2 b2 c2 e4 f2 h2. Black: K e8, Q d8, R a8, R h8, B d7, B f8, N b8, N g8, pawns a6 b5 c6 d6 e5 f7 g7 h7. Material: level",
+  "White to move. White: K g1, Q d1, R a1, R f1, B c4, N b3, N f3, pawns a5 b5 d3 e4 g2 h2. Black: K g8, Q e7, R a8, R f8, B b7, B g7, N d7, pawns c5 c6 e5 f6 h6. Material: level",
+  "White to move. White: K c4, Q b2, R a1, B f4, B g2, pawns a2 d4 h2. Black: K g8, Q e2, R d8, R h8, B b7, B f8, N e5, pawns a6 f7 g6 h7. Material: black +3",
+  "White to move. White: K g1, R c1, N e3, pawns c4 d4 g2 h2. Black: K b7, R b3, pawns a6 e4 h7. Material: white +1",
+  "White to move. White: K d2, Q c1, R a1, R h1, B e2, B f1, N g1, pawns a2 b2 c2 d3 f4 g2 h2. Black: K g8, Q c5, R a8, B c8, B d4, N c6, N c8, pawns a7 b4 b7 d3 e5 f7 g7 h7. Material: white +1",
+  "White to move. White: K f3, B e2, pawns a4 b5 g3 h4. Black: K d7, B b6, pawns a7 f5 g5 h5. Material: white +1",
+  "White to move. White: K e1, Q d1, R a1, R h1, B c1, B e2, N b1, N f3, pawns a2 b2 c3 d4 e3 g2 h2. Black: K e8, Q d8, R a8, R h8, B c8, B e6, N b8, N g8, pawns a7 b7 c6 d5 e4 f5 g7 h7. Material: level",
+  "White to move. White: K g1, B g2, N d2, pawns a3 b4 c5 d4 e3 g4 h3. Black: K g8, R a6, B f7, pawns a5 c6 d5 e4 i6. Material: level",
+  "White to move. White: K g1, Q d1, R a1, R e1, B c2, B f3, N c3, pawns a2 b2 d4 f2 g2 h2. Black: K e8, Q d7, R a8, R h8, B d6, B e6, N b8, N e4, pawns a7 b7 c6 e7 f7 g7 h7. Material: black +3",
+  "White to move. White: K f1, R b6, B a4, pawns d4 e5 f2 g4. Black: K c7, R h3, B g7, N g5, pawns e6 f7 g6. Material: black +3"
+]

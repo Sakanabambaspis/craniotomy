@@ -1,0 +1,108 @@
+{
+  "n_positions": 2000,
+  "model": "Qwen/Qwen2.5-0.5B-Instruct",
+  "verbalizer": {
+    "parse_rate": 0.999,
+    "assertion_precision": 0.669835618513749,
+    "claim_recall": 0.7611362169141381,
+    "board_exact_rate": 0.06656656656656657,
+    "material_accuracy": 0.46146146146146144,
+    "conf_verified_claims": 49853,
+    "conf_verified_precision": 0.6829679257015626,
+    "stratification": {
+      "claim_probe_right": 49624,
+      "claim_probe_right_wrong": 15676,
+      "claim_probe_wrong_right": 0,
+      "both_wrong_same": 450,
+      "both_wrong_diff": 1308
+    },
+    "near_miss": {
+      "displaced_share": 0.9510726167259378,
+      "invented_share": 0.04892738327406218,
+      "displaced_median_chebyshev": 2.0
+    }
+  },
+  "probe_caption_reference": {
+    "parse_rate": 0.999,
+    "assertion_precision": 0.9691017742159633,
+    "claim_recall": 0.9001140201794204,
+    "board_exact_rate": 0.2902902902902903,
+    "material_accuracy": 0.36686686686686687,
+    "conf_verified_claims": 40665,
+    "conf_verified_precision": 0.9881470552071806,
+    "stratification": {
+      "claim_probe_right": 41840,
+      "claim_probe_right_wrong": 0,
+      "claim_probe_wrong_right": 0,
+      "both_wrong_same": 1334,
+      "both_wrong_diff": 0
+    },
+    "near_miss": {
+      "displaced_share": 0.8875562218890555,
+      "invented_share": 0.11244377811094453,
+      "displaced_median_chebyshev": 1.0
+    }
+  },
+  "examples": [
+    {
+      "kind": "inexact",
+      "text": "White to move. White: K g1, Q g3, R a1, R e2, B g2, pawns a2 b2 c3 d3 e4 f2 g3. Black: K h8, Q f6, R a8, R f8, N h5, pawns a7 b7 d6 e5 f7 g7 h7. Material: black +1. White: K g2, Q h3, R a1, R f2, B g4, pawns a5 b6 c7 d4 e3 f6 g7 h6. Black: K g8, Q f8, R",
+      "truth": "White to move. White: K g1, Q g2, R a1, R e1, B c3, pawns a2 b2 d3 e4 f2 g3. Black: K g8, Q h5, R a8, R f8, N f6, pawns a7 b7 d6 e5 f7 g7 h6. Material: black +1."
+    },
+    {
+      "kind": "inexact",
+      "text": "White to move. White: K g1, Q e2, R a1, R f1, B c1, B e3, N c3, pawns a3 c4 d5 e4 f3 g2 h2. Black: K g8, Q h6, R a8, R f8, B e6, N e7, pawns a7 b7 d6 e5 f7 g7 h7. Material: level. Material: white +1. Material: black +1. Material: white +1. Material: white +1. Material: white +1. Material: white +1. Material: white +1.",
+      "truth": "White to move. White: K g1, Q e2, R a1, R e1, B c1, B f3, N c3, pawns a2 c4 d5 e4 f2 g2 h2. Black: K g8, Q h4, R a8, R f8, B h6, N e6, pawns a7 b7 d6 e5 f7 g6 h7. Material: white +3."
+    },
+    {
+      "kind": "inexact",
+      "text": "White to move. White: K e1, Q d1, R a1, R h1, B c4, B g5, N c3, N f3, pawns a2 b2 c2 e4 f2 h2. Black: K e8, Q d8, R a8, R h8, B d7, B f8, N b8, N g8, pawns a6 b5 c6 d6 e5 f7 g7 h7. Material: level. Material: level. Material: level. Material: level. Material: level. Material: level. Material: level. Material: level. Material:",
+      "truth": "White to move. White: K e1, Q d1, R a1, R h1, B c4, B g5, N c3, N f3, pawns a2 b2 c2 e4 f2 h2. Black: K e8, Q d8, R a8, R h8, B c8, B f8, N d7, N f6, pawns a7 b5 c6 e5 f7 g7. Material: level."
+    },
+    {
+      "kind": "inexact",
+      "text": "White to move. White: K g1, Q d1, R a1, R f1, B c4, N b3, N f3, pawns a5 b5 d3 e4 g2 h2. Black: K g8, Q e7, R a8, R f8, B b7, B g7, N d7, pawns c5 c6 e5 f6 h6. Material: level. Material: white +1. White: K g3, Q c1, R a2, R f2, B b4, N b8, N f6, pawns a6 b5 c4",
+      "truth": "White to move. White: K g1, Q d1, R a1, R f1, B b2, B g2, N c4, N f3, pawns a4 b5 d3 e4 f2 g3 h2. Black: K g8, Q e7, R c8, R f8, B c7, B h7, N d7, N f6, pawns b6 c5 d4 e5 f7 g7 h6. Material: level."
+    },
+    {
+      "kind": "inexact",
+      "text": "White to move. White: K c4, Q b2, R a1, B f4, B g2, pawns a2 d4 h2. Black: K g8, Q e2, R d8, R h8, B b7, B f8, N e5, pawns a6 f7 g6 h7. Material: black +3. White: K e4, R d2, R h1, B b8, B g3, pawns a7 b6 c7 f6 g7 h6. Black: K c8, Q d4, R d8, R h8, B e2",
+      "truth": "White to move. White: K c4, Q b4, R a1, B f4, B g2, pawns a2 h2. Black: K f7, R d8, R h8, B e2, B g1, N g8, pawns a5 b6 f6 h6. Material: black +1."
+    },
+    {
+      "kind": "inexact",
+      "text": "White to move. White: K g1, R c1, N e3, pawns c4 d4 g2 h2. Black: K b7, R b3, pawns a6 e4 h7. Material: white +1. White: K c6, R b1, pawns a7 c7 e6 f7 g7 h6. Black: K c8, R b2, pawns a5 c4 h7. Material: black +1. Material: level. Material: white +1. Material: level. Material: level. Material: level. Material: level. Material: level. Material: level. Material:",
+      "truth": "White to move. White: K g1, R c1, N g6, pawns c4 d4 e3 g2 h2. Black: K c7, R b3, B a6, pawns a7 e4 h6. Material: white +2."
+    },
+    {
+      "kind": "inexact",
+      "text": "White to move. White: K d2, Q c1, R a1, R h1, B e2, B f1, N g1, pawns a2 b2 c2 d3 f4 g2 h2. Black: K g8, Q c5, R a8, B c8, B d4, N c6, N c8, pawns a7 b4 b7 d3 e5 f7 g7 h7. Material: white +1. Material: black +2. Material: level. Material: white +1. Material: black +2. Material: white +1. Material: black +2.",
+      "truth": "White to move. White: K e2, Q c1, R a1, R h1, B d8, B f1, N g1, pawns a2 b2 c2 d3 f3 g2 h2. Black: K g8, R a8, R f8, B b4, B c8, N c5, N c6, pawns a7 b7 d4 e5 f7 g7 h7. Material: white +6."
+    },
+    {
+      "kind": "inexact",
+      "text": "White to move. White: K f3, B e2, pawns a4 b5 g3 h4. Black: K d7, B b6, pawns a7 f5 g5 h5. Material: white +1. Material: level. Variation: none. Material: black +1. Material: level. Material: white +1. Material: level. Material: white +1. Material: level. Material: white +1. Material: level. Material: white +1. Material: level. Material: white +1. Material: level. Material: white +1. Material: level. Material: white +1. Material: level.",
+      "truth": "White to move. White: K f3, B e2, pawns a4 b5 g3 h4. Black: K d7, B b6, pawns a7 e3 f5 g5 h6. Material: black +1."
+    },
+    {
+      "kind": "inexact",
+      "text": "White to move. White: K e1, Q d1, R a1, R h1, B c1, B e2, N b1, N f3, pawns a2 b2 c3 d4 e3 g2 h2. Black: K e8, Q d8, R a8, R h8, B c8, B e6, N b8, N g8, pawns a7 b7 c6 d5 e4 f5 g7 h7. Material: level. Material: level. White: K e3, Q d2, R a1, R h1, B c1, B e",
+      "truth": "White to move. White: K e1, Q d1, R a1, R h1, B c1, B e2, N b1, N f3, pawns a2 b2 c3 d4 e3 f4 g2 h2. Black: K e8, Q d8, R a8, R h8, B c8, B f8, N b8, N e4, pawns a7 b7 c6 d5 e6 f5 g7 h7. Material: level."
+    },
+    {
+      "kind": "inexact",
+      "text": "White to move. White: K g1, B g2, N d2, pawns a3 b4 c5 d4 e3 g4 h3. Black: K g8, R a6, B f7, pawns a5 c6 d5 e4 i6. Material: level. Material: white +1. Material: black +2. Material: level. Material: level. Material: level. Material: level. Material: level. Material: level. Material: level. Material: level. Material: level. Material: level. Material: level. Material: level. Material: level. Material: level. Material: level. Material:",
+      "truth": "White to move. White: K g1, B g2, N d2, pawns a3 b4 c5 d4 e3 g4 h3. Black: K g8, R a8, B f6, pawns a5 b5 c6 d5 e4. Material: level."
+    },
+    {
+      "kind": "inexact",
+      "text": "White to move. White: K g1, Q d1, R a1, R e1, B c2, B f3, N c3, pawns a2 b2 d4 f2 g2 h2. Black: K e8, Q d7, R a8, R h8, B d6, B e6, N b8, N e4, pawns a7 b7 c6 e7 f7 g7 h7. Material: black +3. Black: K d4, Q d2, R a8, R h8, B d7, B f8, N c6, N e3,",
+      "truth": "White to move. White: K g1, Q d1, R a1, R e1, B e3, B f3, N c3, pawns a2 b2 c2 d4 f2 g2 h2. Black: K c8, Q d6, R d8, R h8, B d7, B e7, N b6, N e4, pawns a7 b7 c6 e6 f7 g7 h6. Material: black +3."
+    },
+    {
+      "kind": "inexact",
+      "text": "White to move. White: K f1, R b6, B a4, pawns d4 e5 f2 g4. Black: K c7, R h3, B g7, N g5, pawns e6 f7 g6. Material: black +3. White: K b4, R h1, B e2, pawns a5 d5 e6 f7 g7. Black: K c8, R h8, B c4, B g4, pawns e7 f6 g7. Material: black +3. Material: level. Material: white +1. Material: level. Material: level.",
+      "truth": "White to move. White: K f1, R b3, B a5, pawns d4 e5 f2 g5. Black: K c6, R g4, R h4, B e7, pawns d5 e6 f7 g6 g7. Material: black +6."
+    }
+  ]
+}

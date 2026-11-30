@@ -32,6 +32,7 @@ def main():
     ap.add_argument('--bs', type=int, default=16)
     ap.add_argument('--K', type=int, default=16)
     ap.add_argument('--tiny', action='store_true')
+    ap.add_argument('--model', default=QWEN, help='base LM of the checkpoint')
     ap.add_argument('--seed', type=int, default=0)
     args = ap.parse_args()
     torch.manual_seed(args.seed)
@@ -39,7 +40,7 @@ def main():
 
     fp16 = dev == 'cuda' and torch.cuda.get_device_capability()[0] < 8
     dtype = torch.float32 if dev == 'cpu' else (torch.float16 if fp16 else torch.bfloat16)
-    model = Verbalizer(model_name=QWEN, K=args.K, tiny=args.tiny,
+    model = Verbalizer(model_name=args.model, K=args.K, tiny=args.tiny,
                        dtype=dtype).to(dev)
     model.load(args.ckpt)
     model.eval()
@@ -59,12 +60,83 @@ def main():
     tau_piece = met['calibration']['piece']['tau_0.99']
     tau_empty = met['calibration']['empty']['tau_0.99']
 
-    stats = dict(n=0, parsed=0, claims=0, correct_claims=0, truth_squares=0,
-                 covered_truth=0, boards_exact=0, mat_total=0, mat_correct=0,
-                 strat=dict(claim_probe_right=0, claim_probe_right_wrong=0,
-                            claim_probe_wrong_right=0,  # probe wrong, caption right
-                            both_wrong_same=0, both_wrong_diff=0),
-                 conf_accepted_claims=0, conf_accepted_correct=0)
+    def new_stats():
+        return dict(n=0, parsed=0, claims=0, correct_claims=0, truth_squares=0,
+                    covered_truth=0, boards_exact=0, mat_total=0, mat_correct=0,
+                    strat=dict(claim_probe_right=0, claim_probe_right_wrong=0,
+                               claim_probe_wrong_right=0,  # probe wrong, caption right
+                               both_wrong_same=0, both_wrong_diff=0),
+                    conf_accepted_claims=0, conf_accepted_correct=0,
+                    near_miss=dict(displaced=0, invented=0, disp_dist=[]))
+
+    stats = new_stats()
+    # reference line, no training: caption written from the probe's own reading
+    stats_probe = new_stats()
+
+    def score(st, text, j, r):
+        claims, mat = caption_to_claims(text)
+        truth = {k: int(c) for k, c in enumerate(labels[r]) if c != BLANK}
+        ok_parse = len(claims) > 0 and mat is not None
+        st['n'] += 1
+        st['parsed'] += int(ok_parse)
+        if not ok_parse:
+            return None, None, False
+        st['truth_squares'] += len(truth)
+        board_ok = claims == truth
+        st['claims'] += len(claims)
+        st['boards_exact'] += int(board_ok)
+        st['mat_total'] += 1
+        st['mat_correct'] += int(mat == material_of(labels[r]))
+        truth_counts = {}
+        for c in truth.values():
+            truth_counts[c] = truth_counts.get(c, 0) + 1
+        for sq, cl in claims.items():
+            hit = truth.get(sq) == cl
+            st['correct_claims'] += int(hit)
+            st['covered_truth'] += int(hit)
+            pright = int(ppred[j, sq]) == (truth.get(sq, -999) if sq in truth else BLANK)
+            praw = int(ppred[j, sq]) == cl
+            if pright:
+                st['strat']['claim_probe_right'] += 1
+                st['strat']['claim_probe_right_wrong'] += int(not hit)
+            else:
+                if praw and not hit:
+                    st['strat']['both_wrong_same'] += 1   # inherited: caption == probe's wrong reading
+                elif not hit:
+                    st['strat']['both_wrong_diff'] += 1
+            tau = tau_piece if cl != BLANK else tau_empty
+            if conf[j, sq].item() >= tau:
+                st['conf_accepted_claims'] += 1
+                st['conf_accepted_correct'] += int(hit)
+            if not hit:
+                # near-miss: the piece exists elsewhere (mislocalised) or not at all (invented)
+                if truth_counts.get(cl, 0) > 0:
+                    st['near_miss']['displaced'] += 1
+                    here = [q for q, c in truth.items() if c == cl]
+                    st['near_miss']['disp_dist'].append(min(
+                        max(abs(q % 8 - sq % 8), abs(q // 8 - sq // 8)) for q in here))
+                else:
+                    st['near_miss']['invented'] += 1
+        return claims, mat, board_ok
+
+    def summary(st):
+        nm = st['near_miss']
+        wrong = nm['displaced'] + nm['invented']
+        return {
+            'parse_rate': st['parsed'] / max(st['n'], 1),
+            'assertion_precision': st['correct_claims'] / max(st['claims'], 1),
+            'claim_recall': st['covered_truth'] / max(st['truth_squares'], 1),
+            'board_exact_rate': st['boards_exact'] / max(st['parsed'], 1),
+            'material_accuracy': st['mat_correct'] / max(st['mat_total'], 1),
+            'conf_verified_claims': st['conf_accepted_claims'],
+            'conf_verified_precision': st['conf_accepted_correct'] / max(st['conf_accepted_claims'], 1),
+            'stratification': st['strat'],
+            'near_miss': {
+                'displaced_share': nm['displaced'] / max(wrong, 1),
+                'invented_share': nm['invented'] / max(wrong, 1),
+                'displaced_median_chebyshev': float(np.median(nm['disp_dist'])) if nm['disp_dist'] else None},
+        }
+
     examples = []
     with torch.inference_mode():
         for i in range(0, len(sel), args.bs):
@@ -77,56 +149,19 @@ def main():
             conf, ppred = probs.max(-1)
             for j, r in enumerate(rows):
                 text = texts[j]
-                claims, mat = caption_to_claims(text)
-                truth = {k: int(c) for k, c in enumerate(labels[r]) if c != BLANK}
-                ok_parse = len(claims) > 0 and mat is not None
-                stats['n'] += 1
-                stats['parsed'] += int(ok_parse)
-                if not ok_parse:
-                    if len(examples) < 12:
-                        examples.append({'kind': 'unparseable', 'text': text[:300]})
-                    continue
-                stats['truth_squares'] += len(truth)
-                board_ok = claims == truth
-                stats['claims'] += len(claims)
-                stats['boards_exact'] += int(board_ok)
-                stats['mat_total'] += 1
-                stats['mat_correct'] += int(mat == material_of(labels[r]))
-                for sq, cl in claims.items():
-                    hit = truth.get(sq) == cl
-                    stats['correct_claims'] += int(hit)
-                    stats['covered_truth'] += int(hit)
-                    pright = int(ppred[j, sq]) == (truth.get(sq, -999) if sq in truth else BLANK)
-                    praw = int(ppred[j, sq]) == cl
-                    if pright:
-                        stats['strat']['claim_probe_right'] += 1
-                        stats['strat']['claim_probe_right_wrong'] += int(not hit)
-                    else:
-                        if praw and not hit:
-                            stats['strat']['both_wrong_same'] += 1   # inherited: caption == probe's wrong reading
-                        elif not hit:
-                            stats['strat']['both_wrong_diff'] += 1
-                    tau = tau_piece if cl != BLANK else tau_empty
-                    if conf[j, sq].item() >= tau:
-                        stats['conf_accepted_claims'] += 1
-                        stats['conf_accepted_correct'] += int(hit)
-                if len(examples) < 12:
+                claims, mat, board_ok = score(stats, text, j, r)
+                if claims is None and len(examples) < 12:
+                    examples.append({'kind': 'unparseable', 'text': text[:900]})
+                score(stats_probe, board_to_caption(ppred[j].cpu().numpy()), j, r)
+                if claims is not None and len(examples) < 12:
                     examples.append({'kind': 'exact' if board_ok else 'inexact',
-                                     'text': text[:300],
-                                     'truth': board_to_caption(labels[r])[:300]})
+                                     'text': text[:900],
+                                     'truth': board_to_caption(labels[r])[:900]})
 
-    m = {
-        'n_positions': stats['n'],
-        'parse_rate': stats['parsed'] / max(stats['n'], 1),
-        'assertion_precision': stats['correct_claims'] / max(stats['claims'], 1),
-        'claim_recall': stats['covered_truth'] / max(stats['truth_squares'], 1),
-        'board_exact_rate': stats['boards_exact'] / max(stats['parsed'], 1),
-        'material_accuracy': stats['mat_correct'] / max(stats['mat_total'], 1),
-        'conf_verified_claims': stats['conf_accepted_claims'],
-        'conf_verified_precision': stats['conf_accepted_correct'] / max(stats['conf_accepted_claims'], 1),
-        'stratification': stats['strat'],
-        'examples': examples,
-    }
+    m = {'n_positions': stats['n'], 'model': args.model,
+         'verbalizer': summary(stats),
+         'probe_caption_reference': summary(stats_probe),
+         'examples': examples}
     os.makedirs(os.path.dirname(args.out), exist_ok=True)
     json.dump(m, open(args.out, 'w'), indent=2)
     print(json.dumps({k: v for k, v in m.items() if k != 'examples'}, indent=2))

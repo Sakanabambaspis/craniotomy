@@ -34,6 +34,8 @@ def main():
     ap.add_argument('--epochs', type=int, default=2)
     ap.add_argument('--eval_every', type=int, default=500)
     ap.add_argument('--seed', type=int, default=0)
+    ap.add_argument('--grad_ckpt', action='store_true',
+                    help='gradient checkpointing (needed to fit 3B/7B in 24 GB)')
     args = ap.parse_args()
     torch.manual_seed(args.seed)
     os.makedirs(args.out, exist_ok=True)
@@ -49,10 +51,12 @@ def main():
     ns = np.load(f'{args.data}/norm_stats.npz')
 
     model = Verbalizer(model_name=args.model, K=args.K, lora_r=args.lora_r,
-                       tiny=args.tiny, dtype=dtype).to(dev)
+                       tiny=args.tiny, dtype=dtype,
+                       grad_ckpt=args.grad_ckpt).to(dev)
     model.set_norm(ns['mean'], ns['std'])
     tok = model.tokenizer
     print(f'd_model={model.d_model} vocab={tok.vocab_size} K={model.K}', flush=True)
+    json.dump(vars(args), open(f'{args.out}/train_args.json', 'w'), indent=2)
 
     def encode(batch_texts):
         enc = tok(batch_texts, return_tensors='pt', padding=True,

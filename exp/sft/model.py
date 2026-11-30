@@ -39,11 +39,12 @@ class CharTokenizer:
 
 class Verbalizer(nn.Module):
     def __init__(self, model_name=QWEN, d_act=512, K=16, lora_r=32, lora_alpha=64,
-                 dtype=torch.bfloat16, tiny=False):
+                 dtype=torch.bfloat16, tiny=False, grad_ckpt=False):
         super().__init__()
         from transformers import AutoModelForCausalLM, AutoTokenizer
         from peft import LoraConfig, get_peft_model
         self.tiny = tiny
+        self.model_name = model_name
         if tiny:
             from transformers import GPT2Config, GPT2LMHeadModel
             cfg = GPT2Config(n_embd=64, n_layer=2, n_head=4, n_positions=256,
@@ -68,6 +69,10 @@ class Verbalizer(nn.Module):
                               task_type='CAUSAL_LM')
             self.lm = get_peft_model(self.lm, lcfg)
         self.eos_id = self.tokenizer.eos_token_id
+        if grad_ckpt:
+            # large rungs of the capacity ladder: recompute activations in backward
+            self.lm.gradient_checkpointing_enable(gradient_checkpointing_kwargs={'use_reentrant': False})
+            self.lm.enable_input_require_grads()
 
     def prefix(self, x):
         """x: (B,512) RAW activations -> (B,K,d_model) soft-token prefix."""
@@ -123,7 +128,8 @@ class Verbalizer(nn.Module):
         os.makedirs(out_dir, exist_ok=True)
         torch.save({'P': self.P.state_dict(),
                     'norm_mean': self.norm_mean, 'norm_std': self.norm_std,
-                    'K': self.K, 'tiny': self.tiny}, f'{out_dir}/verbalizer_P.pt')
+                    'K': self.K, 'tiny': self.tiny,
+                    'model_name': getattr(self, 'model_name', None)}, f'{out_dir}/verbalizer_P.pt')
         if not self.tiny:
             self.lm.save_pretrained(f'{out_dir}/adapters')
 
