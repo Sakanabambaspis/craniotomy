@@ -197,7 +197,9 @@ def main():
         print(f'done. best val mse {best_val:.4f}', flush=True)
         model.load(f'{args.out}/best')
     else:
-        model.load(args.out)
+        # training saved under <out>/best; accept either that or a directory holding the weights
+        ck = args.out if os.path.exists(f'{args.out}/recon_head.pt') else f'{args.out}/best'
+        model.load(ck)
     model.eval()
 
     # ---------------- single test pass ----------------

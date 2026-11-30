@@ -1,0 +1,21 @@
+{
+  "mode": "grpo",
+  "data": "sft_data",
+  "out": "runs/rl_grpo",
+  "ckpt": "runs/av_sft/best",
+  "recon": "runs/ar_sft/best",
+  "model": "Qwen/Qwen2.5-0.5B-Instruct",
+  "tiny": false,
+  "bs": 4,
+  "group": 8,
+  "lr_p": 5e-05,
+  "lr_lm": 2e-05,
+  "max_steps": 800,
+  "beta_kl": 0.02,
+  "temperature": 1.0,
+  "format_penalty": 1.0,
+  "max_new_tokens": 140,
+  "eval_every": 50,
+  "n_eval": 256,
+  "seed": 0
+}
