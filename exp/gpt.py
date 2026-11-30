@@ -100,6 +100,39 @@ class GPT(nn.Module):
         logits = self.lm_head(x)
         return logits, caps
 
+    def forward_kv(self, idx, past=None, start=0):
+        """forward() with an explicit KV cache, for incremental decoding.
+
+        idx: (B,T) NEW tokens only. past: the kv list returned by an earlier call,
+        covering positions [0, start). start: absolute position of idx[:, 0].
+        Returns (logits, kv) with kv covering [0, start+T). The tensors in `past`
+        are never modified, so a caller can keep one and branch several
+        continuations from it.
+        """
+        B, T = idx.size()
+        C = self.cfg['n_embd']
+        nh = self.cfg['n_head']
+        assert start + T <= self.cfg['block_size']
+        x = self.wte(idx) + self.wpe(torch.arange(start, start + T, device=idx.device))
+        kvs = []
+        for li, block in enumerate(self.h):
+            q, k, v = block.attn.c_attn(block.ln_1(x)).split(C, dim=2)
+            q = q.view(B, T, nh, C // nh).transpose(1, 2)
+            k = k.view(B, T, nh, C // nh).transpose(1, 2)
+            v = v.view(B, T, nh, C // nh).transpose(1, 2)
+            if past is not None:
+                k = torch.cat([past[li][0], k], dim=2)
+                v = torch.cat([past[li][1], v], dim=2)
+            kvs.append((k, v))
+            # query i (absolute position start+i) may attend keys [0, start+i]
+            S = k.size(2) - T
+            allowed = torch.arange(S + T, device=idx.device)[None, :] <= (start + torch.arange(T, device=idx.device))[:, None]
+            y = F.scaled_dot_product_attention(q, k, v, attn_mask=allowed)
+            y = y.transpose(1, 2).contiguous().view(B, T, C)
+            x = x + block.attn.c_proj(y)
+            x = x + block.mlp(block.ln_2(x))
+        return self.lm_head(self.ln_f(x)), kvs
+
 if __name__ == '__main__':
     import time
     torch.set_num_threads(12)

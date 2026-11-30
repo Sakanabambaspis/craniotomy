@@ -39,7 +39,7 @@ class CharTokenizer:
 
 class Verbalizer(nn.Module):
     def __init__(self, model_name=QWEN, d_act=512, K=16, lora_r=32, lora_alpha=64,
-                 dtype=torch.bfloat16, tiny=False, grad_ckpt=False):
+                 dtype=torch.bfloat16, tiny=False, grad_ckpt=False, n_queries=0):
         super().__init__()
         from transformers import AutoModelForCausalLM, AutoTokenizer
         from peft import LoraConfig, get_peft_model
@@ -62,6 +62,12 @@ class Verbalizer(nn.Module):
         self.d_model = d_model
         self.P = nn.Linear(d_act, K * d_model, bias=False)
         nn.init.normal_(self.P.weight, std=0.02)
+        # question tokens: one learned embedding per question, placed before the
+        # activation tokens (the only other input besides the activation)
+        self.n_queries = n_queries
+        if n_queries:
+            self.Q = nn.Embedding(n_queries, d_model)
+            nn.init.normal_(self.Q.weight, std=self.lm.get_input_embeddings().weight.detach().float().std().item())
         if not tiny:
             lcfg = LoraConfig(r=lora_r, lora_alpha=lora_alpha, lora_dropout=0.05,
                               target_modules=['q_proj', 'k_proj', 'v_proj', 'o_proj',
@@ -83,15 +89,28 @@ class Verbalizer(nn.Module):
         self.register_buffer('norm_mean', torch.as_tensor(mean, dtype=torch.float32))
         self.register_buffer('norm_std', torch.as_tensor(std, dtype=torch.float32))
 
-    def forward(self, x, cap_ids, cap_mask):
+    @property
+    def prefix_len(self):
+        return self.K + (1 if self.n_queries else 0)
+
+    def soft_prefix(self, x, q=None):
+        """(B,512) raw activations + optional question ids -> (B,prefix_len,d_model)."""
+        parts = [self.prefix(x.float())]
+        if self.n_queries:
+            if q is None:
+                q = torch.zeros(x.shape[0], dtype=torch.long, device=x.device)
+            parts.insert(0, self.Q(q.to(x.device))[:, None, :].float())
+        return torch.cat(parts, dim=1)
+
+    def forward(self, x, cap_ids, cap_mask, q=None):
         """Teacher-forced CE on caption tokens (prefix positions are -100)."""
         B, L = cap_ids.shape
-        pre = self.prefix(x.float()).to(self.lm_dtype())
+        pre = self.soft_prefix(x, q).to(self.lm_dtype())
         cap_emb = self.lm.get_input_embeddings()(cap_ids)
         inputs = torch.cat([pre, cap_emb], dim=1)
-        attn = torch.cat([torch.ones(B, self.K, device=x.device, dtype=cap_mask.dtype),
+        attn = torch.cat([torch.ones(B, self.prefix_len, device=x.device, dtype=cap_mask.dtype),
                           cap_mask], dim=1)
-        labels = torch.cat([torch.full((B, self.K), -100, device=x.device, dtype=torch.long),
+        labels = torch.cat([torch.full((B, self.prefix_len), -100, device=x.device, dtype=torch.long),
                             cap_ids.masked_fill(cap_mask == 0, -100)], dim=1)
         out = self.lm(inputs_embeds=inputs, attention_mask=attn, labels=labels)
         return out.loss, out.logits
@@ -101,11 +120,11 @@ class Verbalizer(nn.Module):
         return p.dtype
 
     @torch.inference_mode()
-    def generate(self, x, max_new_tokens=140, do_sample=False, temperature=1.0, top_p=1.0):
+    def generate(self, x, max_new_tokens=140, do_sample=False, temperature=1.0, top_p=1.0, q=None):
         was_training = self.lm.training
         self.lm.eval()   # no LoRA dropout while sampling
-        pre = self.prefix(x.float()).to(self.lm_dtype())
-        attn = torch.ones(x.shape[0], self.K, device=x.device, dtype=torch.long)
+        pre = self.soft_prefix(x, q).to(self.lm_dtype())
+        attn = torch.ones(x.shape[0], self.prefix_len, device=x.device, dtype=torch.long)
         kw = dict(top_p=top_p, temperature=temperature) if do_sample else {}
         seq = self.lm.generate(inputs_embeds=pre, attention_mask=attn,
                                max_new_tokens=max_new_tokens, do_sample=do_sample,
@@ -135,13 +154,19 @@ class Verbalizer(nn.Module):
         torch.save({'P': self.P.state_dict(),
                     'norm_mean': self.norm_mean, 'norm_std': self.norm_std,
                     'K': self.K, 'tiny': self.tiny,
-                    'model_name': getattr(self, 'model_name', None)}, f'{out_dir}/verbalizer_P.pt')
+                    'model_name': getattr(self, 'model_name', None),
+                    'n_queries': self.n_queries,
+                    'Q': (self.Q.state_dict() if self.n_queries else None)}, f'{out_dir}/verbalizer_P.pt')
         if not self.tiny:
             self.lm.save_pretrained(f'{out_dir}/adapters')
 
     def load(self, out_dir):
         ck = torch.load(f'{out_dir}/verbalizer_P.pt', map_location='cpu', weights_only=False)
+        assert ck.get('n_queries', 0) == self.n_queries, \
+            f'checkpoint has n_queries={ck.get("n_queries", 0)}, model built with {self.n_queries}'
         self.P.load_state_dict(ck['P'])
+        if self.n_queries:
+            self.Q.load_state_dict(ck['Q'])
         self.set_norm(ck['norm_mean'], ck['norm_std'])
         if not self.tiny:
             from peft import PeftModel

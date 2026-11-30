@@ -34,6 +34,10 @@ def main():
     ap.add_argument('--epochs', type=int, default=2)
     ap.add_argument('--eval_every', type=int, default=500)
     ap.add_argument('--seed', type=int, default=0)
+    ap.add_argument('--n_queries', type=int, default=0,
+                    help='4 for caption sets with question tokens: all, board, move, eval')
+    ap.add_argument('--control', action='store_true',
+                    help='answer every question with the board caption (matched control)')
     ap.add_argument('--grad_ckpt', action='store_true',
                     help='gradient checkpointing (needed to fit 3B/7B in 24 GB)')
     args = ap.parse_args()
@@ -46,13 +50,27 @@ def main():
     print(f'device: {dev}  dtype: {dtype}  tiny: {args.tiny}', flush=True)
 
     acts = {s: np.load(f'{args.data}/acts_{s}.npy') for s in ['train', 'val']}
-    caps = {s: [json.loads(l)['caption'] for l in open(f'{args.data}/captions_{s}.jsonl')]
-            for s in ['train', 'val']}
+    v2 = os.path.exists(f'{args.data}/caps_train.json')   # question-token caption set
+    if v2:
+        caps = {s: json.load(open(f'{args.data}/caps_{s}.json')) for s in ['train', 'val']}
+    else:
+        caps = {s: [json.loads(l)['caption'] for l in open(f'{args.data}/captions_{s}.jsonl')]
+                for s in ['train', 'val']}
+    # question ids: 0 all, 1 board, 2 move, 3 eval (sampling proportions for training)
+    QPROB = [0.5, 0.2, 0.15, 0.15]
+    QNAME = ['all', 'board', 'move', 'eval']
     ns = np.load(f'{args.data}/norm_stats.npz')
+    # a caption set may name the train / validation rows to use (subset datasets)
+    for s_ in ['train', 'val']:
+        if os.path.exists(f'{args.data}/{s_}_rows.npy'):
+            ix_ = np.load(f'{args.data}/{s_}_rows.npy')
+            acts[s_] = acts[s_][ix_]
+            caps[s_] = [caps[s_][j] for j in ix_]
+            print(f'{s_}: using {len(ix_):,} rows named by {s_}_rows.npy', flush=True)
 
     model = Verbalizer(model_name=args.model, K=args.K, lora_r=args.lora_r,
                        tiny=args.tiny, dtype=dtype,
-                       grad_ckpt=args.grad_ckpt).to(dev)
+                       grad_ckpt=args.grad_ckpt, n_queries=args.n_queries).to(dev)
     model.set_norm(ns['mean'], ns['std'])
     tok = model.tokenizer
     print(f'd_model={model.d_model} vocab={tok.vocab_size} K={model.K}', flush=True)
@@ -60,15 +78,29 @@ def main():
 
     def encode(batch_texts):
         enc = tok(batch_texts, return_tensors='pt', padding=True,
-                  truncation=True, max_length=256 if args.tiny else 160)
-        if args.tiny:  # char tokenizer: append eos manually
-            ids = torch.cat([enc['input_ids'],
-                             torch.full((len(batch_texts), 1), model.eos_id, dtype=torch.long)], 1)
-            mask = torch.cat([enc['attention_mask'],
-                              torch.ones(len(batch_texts), 1, dtype=torch.long)], 1)
-        else:
-            ids, mask = enc['input_ids'], enc['attention_mask']
+                  truncation=True, max_length=200 if args.tiny else 159)   # tiny: 17 prefix + 200 must fit in 256
+        # every target ends with an end-of-text token, so the model learns to stop
+        ids = torch.cat([enc['input_ids'],
+                         torch.full((len(batch_texts), 1), model.eos_id, dtype=torch.long)], 1)
+        mask = torch.cat([enc['attention_mask'],
+                          torch.ones(len(batch_texts), 1, dtype=torch.long)], 1)
         return ids.to(dev), mask.to(dev)
+
+    qrng = np.random.default_rng(args.seed + 7)
+
+    def pick(split, rows, qs=None):
+        """Text and question id per row. v1 set: plain strings, no question.
+        v2 set: answer the sampled (or the given) question."""
+        if not v2:
+            return [caps[split][j] for j in rows], None
+        if qs is None:
+            qs = qrng.choice(4, size=len(rows), p=QPROB)
+        texts = []
+        for j, q in zip(rows, qs):
+            c = caps[split][j]
+            key = 'board' if (args.control or QNAME[q] == 'board') else QNAME[q]
+            texts.append(c[key])
+        return texts, torch.tensor(qs, dtype=torch.long, device=dev)
 
     params = [{'params': model.P.parameters(), 'lr': args.lr_p},
               {'params': (model.lm.parameters() if args.tiny else
@@ -85,18 +117,23 @@ def main():
     step = 0
     t0 = time.time()
 
+    eval_rng = np.random.default_rng(1234)   # fixed question mix for every evaluation
+    eval_qs = eval_rng.choice(4, size=min(len(caps['val']), 2048), p=QPROB) if v2 else None
+
     def evaluate():
         model.eval()
         tot, ntok, ncorr = 0.0, 0, 0
         with torch.inference_mode():
             for i in range(0, min(len(caps['val']), 2048), args.bs):
-                rows = range(i, min(i + args.bs, len(caps['val'])))
-                ids, mask = encode([caps['val'][j] for j in rows])
-                x = torch.from_numpy(acts['val'][list(rows)].astype(np.float32)).to(dev)
+                rows = list(range(i, min(i + args.bs, len(caps['val']), 2048)))
+                texts, q = (pick('val', rows, eval_qs[i:i + args.bs]) if v2
+                            else (pick('val', rows)[0], None))
+                ids, mask = encode(texts)
+                x = torch.from_numpy(acts['val'][rows].astype(np.float32)).to(dev)
                 with torch.autocast(dev, dtype=dtype, enabled=dev == 'cuda'):
-                    loss, logits = model(x, ids, mask)
+                    loss, logits = model(x, ids, mask, q)
                 tot += loss.item() * ids.shape[0]
-                pred = logits[:, model.K - 1:-1].argmax(-1)
+                pred = logits[:, model.prefix_len - 1:-1].argmax(-1)
                 tgt = ids.masked_fill(mask == 0, -100)
                 ncorr += ((pred == ids) & (mask == 1)).sum().item()
                 ntok += mask.sum().item()
@@ -104,21 +141,26 @@ def main():
         rows = list(range(0, 4))
         x = torch.from_numpy(acts['val'][rows].astype(np.float32)).to(dev)
         try:
-            sample = model.generate(x, max_new_tokens=60)[0]
+            if v2:
+                sample = ' | '.join(f'{QNAME[k]}: {model.generate(x[:1], max_new_tokens=130, q=torch.tensor([k], device=dev))[0]!r}'
+                                    for k in range(4))
+            else:
+                sample = model.generate(x, max_new_tokens=60)[0]
         except torch.OutOfMemoryError:
             torch.cuda.empty_cache()
             sample = '<oom during sample generation>'
         torch.cuda.empty_cache()
         model.train()
-        return tot / min(len(caps['val']), 2048), ncorr / ntok, sample[:200]
+        return tot / min(len(caps['val']), 2048), ncorr / ntok, sample[:900]
 
     for idx in batches(len(caps['train']), args.bs, args.seed, args.epochs):
         if step >= args.max_steps:
             break
-        ids, mask = encode([caps['train'][j] for j in idx])
+        texts, q = pick('train', idx)
+        ids, mask = encode(texts)
         x = torch.from_numpy(acts['train'][idx].astype(np.float32)).to(dev)
         with torch.autocast(dev, dtype=dtype, enabled=dev == 'cuda'):
-            loss, _ = model(x, ids, mask)
+            loss, _ = model(x, ids, mask, q)
         scaler.scale(loss / args.accum).backward()
         if step % args.accum == args.accum - 1:
             scaler.unscale_(opt)

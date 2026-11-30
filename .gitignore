@@ -13,3 +13,4 @@ exp/results/run_randominit/games.pkl
 __pycache__/
 *.pyc
 .venv/
+exp/report/slides/node_modules/
