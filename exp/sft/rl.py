@@ -39,7 +39,8 @@ def main():
     ap.add_argument('--mode', choices=['grpo', 'sft_continue'], default='grpo')
     ap.add_argument('--data', default='sft_data')
     ap.add_argument('--out', default='runs/rl_grpo')
-    ap.add_argument('--ckpt', default='runs/av_sft/best', help='SFT verbalizer to start from')
+    ap.add_argument('--ckpt', default='runs/av_sft/best',
+                    help='SFT verbalizer to start from, or "base": untuned LM + random P (no SFT)')
     ap.add_argument('--recon', default='runs/ar_sft/best')
     ap.add_argument('--model', default=QWEN)
     ap.add_argument('--tiny', action='store_true')
@@ -75,7 +76,8 @@ def main():
 
     model = Verbalizer(model_name=args.model, dtype=dtype, tiny=args.tiny).to(dev)
     model.set_norm(mean, std)
-    model.load(args.ckpt)
+    if args.ckpt != 'base':
+        model.load(args.ckpt)
     tok = model.tokenizer
 
     def encode(texts):
@@ -139,9 +141,13 @@ def main():
     # reference policy for the KL term = the SFT checkpoint (frozen copy)
     ref = None
     if args.mode == 'grpo':
-        ref = Verbalizer(model_name=args.model, dtype=dtype, tiny=args.tiny).to(dev)
-        ref.set_norm(mean, std)
-        ref.load(args.ckpt)
+        if args.ckpt == 'base':
+            import copy
+            ref = copy.deepcopy(model)
+        else:
+            ref = Verbalizer(model_name=args.model, dtype=dtype, tiny=args.tiny).to(dev)
+            ref.set_norm(mean, std)
+            ref.load(args.ckpt)
         ref.eval()
         for p in ref.parameters():
             p.requires_grad_(False)
@@ -242,7 +248,7 @@ def main():
             maybe_save(r)
 
     model.save(f'{args.out}/final')
-    json.dump({'mode': args.mode, 'best_val_roundtrip_fve': best_fve, 'steps': args.max_steps},
+    json.dump({'mode': args.mode, 'init': args.ckpt, 'best_val_roundtrip_fve': best_fve, 'steps': args.max_steps},
               open(f'{args.out}/summary.json', 'w'), indent=2)
     print(f'RL_DONE best val round-trip fve {best_fve:.4f}', flush=True)
 
