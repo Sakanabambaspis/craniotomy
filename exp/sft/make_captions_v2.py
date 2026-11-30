@@ -53,6 +53,12 @@ def main():
         assert lab[np.flatnonzero(M['split'] == s)[ix]].all(), f'unlabelled {s} rows in use'
     np.save(f'{OUT}/train_rows.npy', uses['train'])
     np.save(f'{OUT}/val_rows.npy', uses['val'])
+    # activations for exactly those rows, plus the frozen normalisation
+    for s in ['train', 'val']:
+        a = np.load(f'{HERE}/sft_data/acts_{s}.npy')
+        np.save(f'{OUT}/acts_{s}.npy', a[uses[s]])
+    import shutil
+    shutil.copy(f'{HERE}/sft_data/norm_stats.npz', f'{OUT}/norm_stats.npz')
     v1 = {s: [json.loads(l)['caption'] for l in open(f'{HERE}/sft_data/captions_{s}.jsonl')]
           for s in ['train', 'val', 'test']}
     for s in ['train', 'val', 'test']:

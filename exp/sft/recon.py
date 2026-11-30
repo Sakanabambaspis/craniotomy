@@ -120,8 +120,16 @@ def main():
 
     acts = {s: np.load(f'{args.data}/acts_{s}.npy').astype(np.float32)
             for s in ['train', 'val', 'test']}
-    caps = {s: [json.loads(l)['caption'] for l in open(f'{args.data}/captions_{s}.jsonl')]
-            for s in ['train', 'val', 'test']}
+    if os.path.exists(f'{args.data}/caps_train.json'):   # question-token caption set: use the 'all' line
+        caps = {s: [c['all'] for c in json.load(open(f'{args.data}/caps_{s}.json'))]
+                for s in ['train', 'val', 'test']}
+    else:
+        caps = {s: [json.loads(l)['caption'] for l in open(f'{args.data}/captions_{s}.jsonl')]
+                for s in ['train', 'val', 'test']}
+    for s_ in ['train', 'val']:
+        if os.path.exists(f'{args.data}/{s_}_rows.npy'):
+            ix_ = np.load(f'{args.data}/{s_}_rows.npy')
+            acts[s_] = acts[s_][ix_]; caps[s_] = [caps[s_][j] for j in ix_]
     ns = np.load(f'{args.data}/norm_stats.npz')
     mean, std = ns['mean'].astype(np.float32), ns['std'].astype(np.float32)
 

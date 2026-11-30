@@ -15,7 +15,7 @@ export HF_HOME=$CRANIOTOMY_ROOT/craniotomy/hf
 export TOKENIZERS_PARALLELISM=false
 export PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
 PY=$CRANIOTOMY_ROOT/envs/verl3090/bin/python
-cd $CRANIOTOMY_ROOT/craniotomy/sft
+cd $CRANIOTOMY_ROOT/craniotomy/exp/sft
 FLAG=""; [ "$ARM" = ctrl ] && FLAG="--control"
 OUT=runs/q_v2_$ARM
 $PY train.py --data sft_data_v2 --out $OUT --n_queries 4 --bs 8 --max_steps 3000 --eval_every 250 --epochs 6 $FLAG
