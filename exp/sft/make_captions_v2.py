@@ -14,7 +14,9 @@ from caption_lib import board_to_caption
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 RUN = os.path.join(HERE, '..', 'results', 'run2000')
-OUT = os.path.join(HERE, 'sft_data_v2')
+import sys
+LAYER = int(os.environ.get('CAP_LAYER', '5'))
+OUT = os.path.join(HERE, 'sft_data_v2' + ('' if LAYER == 5 else f'_l{LAYER}'))
 MOVE_BINS = [(1, 4), (4, 10), (10, 20), (20, 35), (35, 60), (60, 10**9)]
 
 
@@ -27,7 +29,7 @@ def eval_text(cp):
         return 'Position: white is better.'
     if cp > -100:
         return 'Position: level.'
-    if cp > -300:
+    if cp >= -300:
         return 'Position: black is better.'
     return 'Position: black is winning.'
 
@@ -53,10 +55,16 @@ def main():
         assert lab[np.flatnonzero(M['split'] == s)[ix]].all(), f'unlabelled {s} rows in use'
     np.save(f'{OUT}/train_rows.npy', uses['train'])
     np.save(f'{OUT}/val_rows.npy', uses['val'])
-    # activations for exactly those rows, plus the frozen normalisation
+    # activations for exactly those rows at the chosen layer, plus frozen normalisation
+    # (layer 5 comes from sft_data; other layers from the frozen harvest)
+    X = None if LAYER == 5 else np.load(f'{RUN}/X.npy', mmap_mode='r')
     for s in ['train', 'val']:
-        a = np.load(f'{HERE}/sft_data/acts_{s}.npy')
-        np.save(f'{OUT}/acts_{s}.npy', a[uses[s]])
+        if LAYER == 5:
+            a = np.load(f'{HERE}/sft_data/acts_{s}.npy')
+        else:
+            rows_s = np.flatnonzero(M['split'] == s)[uses[s]]
+            a = np.array(X[LAYER, rows_s]).astype(np.float16)
+        np.save(f'{OUT}/acts_{s}.npy', a[uses[s]] if LAYER == 5 else a)
     import shutil
     shutil.copy(f'{HERE}/sft_data/norm_stats.npz', f'{OUT}/norm_stats.npz')
     v1 = {s: [json.loads(l)['caption'] for l in open(f'{HERE}/sft_data/captions_{s}.jsonl')]
@@ -89,7 +97,7 @@ def main():
     ev_tr = [eval_text(c) for c in cp[tr]]
     ev_vals, ev_counts = np.unique(ev_tr, return_counts=True)
     manifest = {
-        'layer': 5, 'n_train': int((M['split'] == 'train').sum()),
+        'layer': LAYER, 'n_train': int((M['split'] == 'train').sum()),
         'n_val': int((M['split'] == 'val').sum()), 'n_test': int((M['split'] == 'test').sum()),
         'labelled_rows': int(lab.sum()), 'rows_total': int(n),
         'train_rows_used': int(len(uses['train'])), 'val_rows_used': int(len(uses['val'])),

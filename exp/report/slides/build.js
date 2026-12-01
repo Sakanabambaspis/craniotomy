@@ -266,13 +266,15 @@ function slideChart(s, series, x, y, w, h) {
     ['\u201cPosition: white is winning\u201d', 'Stockfish 17.1, depth 12', 'a judgement about the position']];
   s.addTable(rows, { x: M, y: 2.85, w: 11.9, h: 1.5, fontFace: F, fontSize: 14, color: TEXT, border: { pt: 0.5, color: 'DDE3E1' }, rowH: 0.37, colW: [3.6, 3.2, 5.1], valign: 'middle' });
   if (g && g.layers) {
-    const L5 = g.layers['5'];
-    s.addText('GATE, LINEAR PROBE AT LAYER 5 (test accuracy)', { x: M, y: 4.6, w: 11.9, h: 0.3, fontSize: 12, bold: true, fontFace: F, color: MUTED, margin: 0 });
-    const cells = [['target', 'from activation', 'from board alone', 'majority class'],
-      ['move: destination square', pct(L5.move_to.test_acc), pct(g.references.move_to.board_only_ridge), pct(g.references.move_to.majority)],
-      ['move: piece moved', pct(L5.move_piece.test_acc), pct(g.references.move_piece.board_only_ridge), pct(g.references.move_piece.majority)],
-      ['evaluation bucket', pct(L5.eval.test_acc), pct(g.references.eval.board_only_ridge), pct(g.references.eval.majority)]];
-    s.addTable(cells, { x: M, y: 4.95, w: 11.9, h: 1.5, fontFace: F, fontSize: 14, color: TEXT, border: { pt: 0.5, color: 'DDE3E1' }, rowH: 0.36, colW: [4.1, 2.6, 2.6, 2.6], valign: 'middle', align: 'left' });
+    const L5 = g.layers['5'], L7 = g.layers['7'];
+    s.addText('GATE: WHAT A LINEAR PROBE READS, TEST ACCURACY (the model\u2019s own move is legal ' + pct(g.legal_rate, 1) + ' of the time)', { x: M, y: 4.55, w: 11.9, h: 0.3, fontSize: 12, bold: true, fontFace: F, color: MUTED, margin: 0 });
+    const cells = [['statement asked about', 'layer 5', 'layer 7', 'board alone', 'majority'],
+      ['move: destination square', pct(L5.move_to.test_acc), pct(L7.move_to.test_acc), pct(g.references.move_to.board_only_ridge), pct(g.references.move_to.majority)],
+      ['move: from-square', pct(L5.move_from.test_acc), pct(L7.move_from.test_acc), pct(g.references.move_from.board_only_ridge), pct(g.references.move_from.majority)],
+      ['move: piece moved', pct(L5.move_piece.test_acc), pct(L7.move_piece.test_acc), pct(g.references.move_piece.board_only_ridge), pct(g.references.move_piece.majority)],
+      ['evaluation bucket', pct(L5.eval.test_acc), pct(L7.eval.test_acc), pct(g.references.eval.board_only_ridge), pct(g.references.eval.majority)]];
+    s.addTable(cells, { x: M, y: 4.85, w: 11.9, h: 1.6, fontFace: F, fontSize: 13, color: TEXT, border: { pt: 0.5, color: 'DDE3E1' }, rowH: 0.315, colW: [3.9, 2.0, 2.0, 2.4, 1.6], valign: 'middle', align: 'left' });
+    s.addText('The move is readable above the board-only level, best in the last layer; the evaluation barely exceeds the board alone.', { x: M, y: 6.5, w: 11.9, h: 0.35, fontSize: 13, bold: true, fontFace: F, color: ACCENT, margin: 0 });
   } else {
     s.addText('Gate (linear probe) results pending', { x: M, y: 4.6, w: 11.9, h: 0.5, fontSize: 16, fontFace: F, color: ACCENT, margin: 0 });
   }

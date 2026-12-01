@@ -68,14 +68,15 @@ def row_offsets(games):
     return off
 
 
-def run_subject(games, itos, ckpt, threads, tag='', want=None):
-    """want: set of global harvest rows to label (None = every position)."""
+def run_subject(games, itos, ckpt, threads, tag='', want=None, game_off=None):
+    """want: set of global harvest rows to label (None = every position).
+    game_off: global harvest row of each game's first position (defaults to this list's own)."""
     import torch, chess
     torch.set_num_threads(threads)
     from gpt import GPT
     model = GPT.from_ckpt(ckpt)
     boards = replay(games, itos)
-    off = row_offsets(games)
+    off = row_offsets(games) if game_off is None else np.asarray(game_off)
     row, legal, human = [], [], []
     san_greedy, from_sq, to_sq, piece = [], [], [], []
     t0 = time.time()
@@ -123,8 +124,8 @@ def run_subject(games, itos, ckpt, threads, tag='', want=None):
 
 
 def _subject_shard(args):
-    games, itos, ckpt, threads, tag, want, path = args
-    out = run_subject(games, itos, ckpt, threads, tag, want)
+    games, itos, ckpt, threads, tag, want, path, game_off = args
+    out = run_subject(games, itos, ckpt, threads, tag, want, game_off)
     np.savez(path, **out)          # saved by the worker itself, before any merging
     return path
 
@@ -222,10 +223,13 @@ def main():
         # interleave games across processes; each worker saves its own file
         from concurrent.futures import ProcessPoolExecutor
         shards = [games[k::args.workers] for k in range(args.workers)]
+        off_all = row_offsets(games)
+        gidx = np.arange(len(games))
+        offsets = [off_all[gidx[k::args.workers]] for k in range(args.workers)]   # GLOBAL row of each shard game
         paths = [os.path.join(RUN, f'labels_move_part{k}.npz') for k in range(args.workers)]
         with ProcessPoolExecutor(max_workers=args.workers) as ex:
-            list(ex.map(_subject_shard, [(sh, itos, args.ckpt, args.threads, f'[shard {k}] ', want, paths[k])
-                                         for k, sh in enumerate(shards)]))
+            list(ex.map(_subject_shard, [(sh, itos, args.ckpt, args.threads, f'[shard {k}] ', want, paths[k],
+                                          offsets[k]) for k, sh in enumerate(shards)]))
         save_move(paths, n)
         for p_ in paths:
             os.remove(p_)

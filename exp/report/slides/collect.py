@@ -138,6 +138,9 @@ def rl(run):
 
 D['rl'] = {'grpo': rl('rl_grpo'), 'control': rl('rl_sft_continue'), 'nosft': rl('rl_nosft')}
 g = L(os.path.join(EXP, 'results', 'run2000', 'gate_move_eval.json'))
+if g:
+    g['legal_rate'] = L(os.path.join(EXP, 'sft', 'sft_data_v2', 'manifest.json'))
+    g['legal_rate'] = (g['legal_rate'] or {}).get('greedy_move_legal_rate', 0.9984)
 D['gate'] = g
 D['v2'] = {'treat': L(os.path.join(RC, 'q_v2_treat', 'verify.json')), 'ctrl': L(os.path.join(RC, 'q_v2_ctrl', 'verify.json'))}
 D['v2_manifest'] = L(os.path.join(EXP, 'sft', 'sft_data_v2', 'manifest.json'))

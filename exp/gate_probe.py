@@ -14,11 +14,13 @@ import torch
 HERE = os.path.dirname(os.path.abspath(__file__))
 RUN = os.path.join(HERE, 'results', 'run2000')
 LAMBDAS = (1e-5, 1e-4, 1e-3, 1e-2)
-torch.set_num_threads(8)
+torch.set_num_threads(6)
+MOVE_FILE = os.environ.get('MOVE_FILE', 'labels_move.npz')
 
 
 def ridge(X, y, C, tr, va, te):
-    """Multiclass ridge on rows tr/va/te of X (float32) with integer labels y."""
+    """Multiclass ridge on rows tr/va/te of X with integer labels y."""
+    X = X.float()
     Xm = X[tr].mean(0)
     Xc = X[tr] - Xm
     G = Xc.T @ Xc
@@ -39,7 +41,7 @@ def ridge(X, y, C, tr, va, te):
 def main():
     M = np.load(f'{RUN}/meta.npz')
     sp = M['split']
-    mv = np.load(f'{RUN}/labels_move.npz')
+    mv = np.load(os.path.join(RUN, MOVE_FILE))
     cp = np.load(f'{RUN}/labels_eval.npy')
     Y = np.load(f'{RUN}/Y.npy').astype(np.int64)
     n = len(sp)
@@ -53,16 +55,18 @@ def main():
         b[ok & (c >= 300)] = 4
         b[ok & (c >= 100) & (c < 300)] = 3
         b[ok & (c > -100) & (c <= 100)] = 2
-        b[ok & (c > -300) & (c <= -100)] = 1
+        b[ok & (c >= -300) & (c <= -100)] = 1
         b[ok & (c < -300)] = 0
+        b[ok & (c == -300)] = 1   # -300 itself sits in the "black is better" bucket
         return b
     ev = bucket(cp)
+    assert (ev[has_eval] >= 0).all(), 'unbucketed evaluations'
     names = ['black is winning', 'black is better', 'level', 'white is better', 'white is winning']
 
-    out = {'eval_bucket_counts_train': np.bincount(ev[tr], minlength=5).tolist(),
+    out = {'eval_bucket_counts_train': np.bincount(ev[tr][ev[tr] >= 0], minlength=5).tolist(),
            'eval_bucket_names': names, 'layers': {}}
     print('eval buckets (train):', dict(zip(names, out['eval_bucket_counts_train'])))
-    print(f'greedy move legal: {legal.mean():.4f}')
+    print(f'greedy move legal (labelled rows): {legal[mv["labelled"]].mean():.4f}')
 
     # ---- board-only reference: one-hot true board (64x13) + bias
     A = np.zeros((n, 833), dtype=np.float32)
@@ -88,7 +92,7 @@ def main():
 
     X = np.load(f'{RUN}/X.npy', mmap_mode='r')
     for L in range(8):
-        XL = torch.from_numpy(np.asarray(X[L]))
+        XL = torch.from_numpy(np.array(X[L]))
         row = {}
         for name, (y, C, mask) in targets.items():
             a, lam = ridge(XL, y, C, sub(tr, mask), sub(va, mask), sub(te, mask))

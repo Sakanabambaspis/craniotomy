@@ -39,7 +39,7 @@ def eval_text(cp):
         return 'white is better'
     if cp > -100:
         return 'level'
-    if cp > -300:
+    if cp >= -300:
         return 'black is better'
     return 'black is winning'
 
