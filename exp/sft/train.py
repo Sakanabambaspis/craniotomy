@@ -64,7 +64,8 @@ def main():
     for s_ in ['train', 'val']:
         if os.path.exists(f'{args.data}/{s_}_rows.npy'):
             ix_ = np.load(f'{args.data}/{s_}_rows.npy')
-            acts[s_] = acts[s_][ix_]
+            if len(acts[s_]) != len(ix_):      # activations may already be the subset
+                acts[s_] = acts[s_][ix_]
             caps[s_] = [caps[s_][j] for j in ix_]
             print(f'{s_}: using {len(ix_):,} rows named by {s_}_rows.npy', flush=True)
 

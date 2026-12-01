@@ -146,7 +146,7 @@ def save_move(parts, n):
         san[rr] = z['san']; legal[rr] = z['legal']; human[rr] = z['human']
         for c in ['from_sq', 'to_sq', 'piece']:
             cols[c][rr] = z[c]
-    np.savez(os.path.join(RUN, 'labels_move.npz'), san=san, legal=legal, human=human, from_sq=cols['from_sq'],
+    np.savez(os.path.join(RUN, 'labels_move.npz'), san=np.asarray(san, dtype='<U12'), legal=legal, human=np.asarray(human, dtype='<U12'), from_sq=cols['from_sq'],
              to_sq=cols['to_sq'], piece=cols['piece'], labelled=seen)
     same = (san == human) & legal
     print(f'subject labels: {seen.sum():,}/{n:,} rows labelled, legal greedy move {legal[seen].mean():.4f}, '
