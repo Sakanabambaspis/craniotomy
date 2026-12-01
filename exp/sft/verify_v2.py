@@ -21,6 +21,7 @@ START = np.array([10, 8, 9, 11, 12, 9, 8, 10] + [7] * 8 + [BLANK] * 32 + [5] * 8
                  + [2, 4, 3, 1, 0, 3, 4, 2])
 QNAME = ['all', 'board', 'move', 'eval']
 SUBJECT_RE = re.compile(r'Subject plays:\s*([^\s.]+)')
+ALL_MOVES = re.compile(r'Subject plays:\s*([^\s.]+)')
 POS_RE = re.compile(r'Position:\s*(white is winning|white is better|level|black is better|black is winning|none|unknown)')
 SQ_RE = re.compile(r'[a-h][1-8]')
 
@@ -155,12 +156,17 @@ def main():
             m = POS_RE.search(text)
             return m.group(1) if m else None
 
-        def move_stats(get_claim):
+        def move_stats(get_claim, text_of=None):
             rows = np.flatnonzero(legal)
             n_claim, exact, piece, dest, same_human = 0, 0, 0, 0, 0
+            found_any = 0   # the true move named anywhere in the answer (not only first)
             per_bin = [dict(n=0, exact=0) for _ in MOVE_BINS]
             for r in rows:
                 m = get_claim(r)
+                if text_of is not None:
+                    t = text_of(r) or ''
+                    claim_list = [x for x in ALL_MOVES.findall(t) if x not in ('none',)]
+                    found_any += int(str(truth_san[r]) in claim_list)
                 b = per_bin[bin_of[r]]
                 b['n'] += 1
                 if m is None:
@@ -173,6 +179,7 @@ def main():
                 same_human += int(m == str(human[r]))
                 b['exact'] += int(ok)
             return {'n_legal_positions': int(len(rows)), 'claim_rate': n_claim / max(len(rows), 1),
+                    'found_anywhere': found_any / max(len(rows), 1),
                     'exact': exact / max(len(rows), 1),
                     'piece': piece / max(len(rows), 1), 'dest': dest / max(len(rows), 1),
                     'equals_human_move': same_human / max(len(rows), 1),
@@ -220,7 +227,8 @@ def main():
                     'confusion_true_rows_claimed_cols': conf.tolist(), 'class_order': names}
 
         for q in [0, 2]:
-            res[f'move_{QNAME[q]}'] = move_stats(lambda r, q=q: claim_move(texts[q][r]))
+            res[f'move_{QNAME[q]}'] = move_stats(lambda r, q=q: claim_move(texts[q][r]),
+                                                  lambda r, q=q: texts[q][r])
         res['move_constant'] = const_move()
         for q in [0, 3]:
             res[f'eval_{QNAME[q]}'] = eval_stats(lambda r, q=q: claim_eval(texts[q][r]))

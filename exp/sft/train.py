@@ -59,6 +59,12 @@ def main():
     # question ids: 0 all, 1 board, 2 move, 3 eval (sampling proportions for training)
     QPROB = [0.5, 0.2, 0.15, 0.15]
     QNAME = ['all', 'board', 'move', 'eval']
+    # a short, explicit "nothing more to say" so the end-of-text token is reachable
+    STOP = 'That is all.'
+    for _s in ['train', 'val']:
+        if v2:
+            for c in caps[_s]:
+                c['board'] = c['board'].rstrip() + ' ' + STOP
     ns = np.load(f'{args.data}/norm_stats.npz')
     # a caption set may name the train / validation rows to use (subset datasets)
     for s_ in ['train', 'val']:
@@ -100,6 +106,8 @@ def main():
         for j, q in zip(rows, qs):
             c = caps[split][j]
             key = 'board' if (args.control or QNAME[q] == 'board') else QNAME[q]
+            # control: teach the stop after the board caption (its real answer
+            # does not run on), so the model can end the text
             texts.append(c[key])
         return texts, torch.tensor(qs, dtype=torch.long, device=dev)
 
