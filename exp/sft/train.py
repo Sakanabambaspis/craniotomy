@@ -84,14 +84,22 @@ def main():
     json.dump(vars(args), open(f'{args.out}/train_args.json', 'w'), indent=2)
 
     def encode(batch_texts):
-        enc = tok(batch_texts, return_tensors='pt', padding=True,
-                  truncation=True, max_length=200 if args.tiny else 159)   # tiny: 17 prefix + 200 must fit in 256
-        # every target ends with an end-of-text token, so the model learns to stop
-        ids = torch.cat([enc['input_ids'],
-                         torch.full((len(batch_texts), 1), model.eos_id, dtype=torch.long)], 1)
-        mask = torch.cat([enc['attention_mask'],
-                          torch.ones(len(batch_texts), 1, dtype=torch.long)], 1)
-        return ids.to(dev), mask.to(dev)
+        # eos must follow the last REAL token of every sequence. Appending it after
+        # right-padding instead teaches the model to stop after a pad embedding,
+        # which never occurs at generation time (only the batch-max sequence is spared)
+        lim = 200 if args.tiny else 159   # tiny: 17 prefix + 200 must fit in 256
+        seqs = []
+        for t in batch_texts:
+            s = tok(t, truncation=True, max_length=lim)['input_ids']
+            s = s[0].tolist() if torch.is_tensor(s) else list(s)
+            seqs.append(s + [model.eos_id])
+        L = max(len(s) for s in seqs)
+        ids = torch.full((len(seqs), L), model.tokenizer.pad_token_id, dtype=torch.long, device=dev)
+        mask = torch.zeros((len(seqs), L), dtype=torch.long, device=dev)
+        for i, s in enumerate(seqs):
+            ids[i, :len(s)] = torch.tensor(s, device=dev)
+            mask[i, :len(s)] = 1
+        return ids, mask
 
     qrng = np.random.default_rng(args.seed + 7)
 
@@ -117,11 +125,14 @@ def main():
                'lr': args.lr_lm}]
     opt = torch.optim.AdamW(params, weight_decay=0.01)
     scaler = torch.amp.GradScaler(dev, enabled=fp16)
+    # the loop runs over micro-batches but the scheduler advances once per optimizer
+    # step, so size the cycle in optimizer steps (not in micro-batches)
+    n_micro = min(args.max_steps, args.epochs * math.ceil(len(caps['train']) / args.bs))
     sched = torch.optim.lr_scheduler.OneCycleLR(
-        opt, max_lr=[args.lr_p, args.lr_lm], total_steps=args.max_steps,
+        opt, max_lr=[args.lr_p, args.lr_lm], total_steps=max(1, n_micro // args.accum),
         pct_start=0.03, anneal_strategy='cos')
 
-    curve = open(f'{args.out}/curve.jsonl', 'a')
+    curve = open(f'{args.out}/curve.jsonl', 'w')   # fresh out dir per run; never concatenate curves
     best_val = math.inf
     step = 0
     t0 = time.time()

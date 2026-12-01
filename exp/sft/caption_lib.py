@@ -29,7 +29,14 @@ SQ_RE = re.compile(r'^[a-h][1-8]$')
 CLAUSE_RE = re.compile(r'(White|Black):\s*(.*?)(?=\.\s|\.$|$)')
 PAWN_RE = re.compile(r'pawns\s+((?:[a-h][1-8]\s*)+|none)')
 PIECE_RE = re.compile(r'\b([KQRBN])\s+([a-h][1-8])')
-MAT_RE = re.compile(r'Material:\s*(level|white\s*\+\d+|black\s*\+\d+)')
+MAT_RE = re.compile(r'Material:\s*(level|white\s*\+\d+|black\s*\+\d+)\.?')
+
+
+def first_caption(text):
+    """The first complete caption, trailing period kept (the reconstructor pools its
+    last token; dropping the period moves the readout off-distribution)."""
+    m = MAT_RE.search(text)
+    return text[:m.end()] if m else text
 
 
 def square_name(i):

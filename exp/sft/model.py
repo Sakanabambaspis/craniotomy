@@ -143,6 +143,39 @@ class Verbalizer(nn.Module):
             texts.append(self.tokenizer.decode(ids))
         return texts
 
+    def generate_ids(self, x, max_new_tokens=140, do_sample=False, temperature=1.0, top_p=1.0, q=None):
+        """The sampled continuation, including its first eos, mask 0 after it.
+
+        GRPO must score exactly the tokens that were sampled: decode/re-encode
+        round trips change token boundaries and silently drop the eos, so the
+        policy never gets a gradient on stopping."""
+        was_training = self.lm.training
+        self.lm.eval()
+        pre = self.soft_prefix(x, q).to(self.lm_dtype())
+        attn = torch.ones(x.shape[0], self.prefix_len, device=x.device, dtype=torch.long)
+        kw = dict(top_p=top_p, temperature=temperature) if do_sample else {}
+        with torch.inference_mode():   # only the sampling: the ids must stay differentiable inputs
+            seq = self.lm.generate(inputs_embeds=pre, attention_mask=attn,
+                                   max_new_tokens=max_new_tokens, do_sample=do_sample,
+                                   eos_token_id=self.eos_id, pad_token_id=self.eos_id, **kw)
+        if was_training:
+            self.lm.train()
+        rows = seq.tolist()
+        ids = torch.full((len(rows), len(rows[0])), self.eos_id, dtype=torch.long, device=seq.device)
+        mask = torch.zeros_like(ids)
+        for i, row in enumerate(rows):
+            keep = row.index(self.eos_id) + 1 if self.eos_id in row else len(row)
+            ids[i, :keep] = torch.tensor(row[:keep], dtype=torch.long, device=seq.device)
+            mask[i, :keep] = 1
+        return ids, mask
+
+    def decode_ids(self, row):
+        """One row of generate_ids output -> text, special tokens dropped."""
+        toks = [int(t) for t in row if int(t) != self.eos_id and int(t) < self.tokenizer.vocab_size]
+        if self.tiny:
+            return self.tokenizer.decode(toks)
+        return self.tokenizer.decode(toks, skip_special_tokens=True)
+
     def trainable_parameters(self):
         if self.tiny:
             return list(self.P.parameters()) + list(self.lm.parameters())
@@ -160,7 +193,7 @@ class Verbalizer(nn.Module):
         if not self.tiny:
             self.lm.save_pretrained(f'{out_dir}/adapters')
 
-    def load(self, out_dir):
+    def load(self, out_dir, is_trainable=False):
         ck = torch.load(f'{out_dir}/verbalizer_P.pt', map_location='cpu', weights_only=False)
         assert ck.get('n_queries', 0) == self.n_queries, \
             f'checkpoint has n_queries={ck.get("n_queries", 0)}, model built with {self.n_queries}'
@@ -171,4 +204,7 @@ class Verbalizer(nn.Module):
         if not self.tiny:
             from peft import PeftModel
             base = self.lm.unload() if hasattr(self.lm, 'unload') else self.lm
-            self.lm = PeftModel.from_pretrained(base, f'{out_dir}/adapters')
+            # is_trainable=False (the default) freezes every adapter: fine for scoring,
+            # but a trainer that calls load() and then updates must pass True
+            self.lm = PeftModel.from_pretrained(base, f'{out_dir}/adapters',
+                                                is_trainable=is_trainable)

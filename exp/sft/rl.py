@@ -17,21 +17,7 @@ import torch.nn.functional as F
 
 from model import Verbalizer, QWEN
 from recon import Reconstructor, labels_from_captions, fve
-from caption_lib import caption_to_claims, BLANK, MAT_RE
-
-
-def clip(text):
-    """Cut a generated string at the end of its first caption."""
-    m = MAT_RE.search(text)
-    return text[:m.end()] if m else text
-
-
-def valid_mask(ids, eos):
-    """Generated ids (n,L) are right-padded with eos: keep tokens through the first eos."""
-    is_eos = ids == eos
-    first = torch.where(is_eos.any(1), is_eos.int().argmax(1),
-                        torch.full((len(ids),), ids.shape[1], device=ids.device))
-    return (torch.arange(ids.shape[1], device=ids.device)[None] <= first[:, None]).float()
+from caption_lib import caption_to_claims, BLANK
 
 
 def main():
@@ -42,6 +28,7 @@ def main():
     ap.add_argument('--ckpt', default='runs/av_sft/best',
                     help='SFT verbalizer to start from, or "base": untuned LM + random P (no SFT)')
     ap.add_argument('--recon', default='runs/ar_sft/best')
+    ap.add_argument('--recon_model', default=QWEN, help='base LM of the reconstructor (always 0.5B)')
     ap.add_argument('--model', default=QWEN)
     ap.add_argument('--tiny', action='store_true')
     ap.add_argument('--bs', type=int, default=4, help='positions per step')
@@ -77,22 +64,32 @@ def main():
     model = Verbalizer(model_name=args.model, dtype=dtype, tiny=args.tiny).to(dev)
     model.set_norm(mean, std)
     if args.ckpt != 'base':
-        model.load(args.ckpt)
+        model.load(args.ckpt, is_trainable=True)
+        assert any(p.requires_grad for p in model.lm.parameters()), \
+            'no trainable adapter parameters: load() froze the LoRA weights'
     tok = model.tokenizer
 
     def encode(texts):
-        return tok(texts, return_tensors='pt', padding=True, truncation=True,
-                   max_length=256 if args.tiny else 160)
-
-    def encode_dev(texts):
-        enc = encode(texts)
-        return enc['input_ids'].to(dev), enc['attention_mask'].to(dev)
+        # same rule as the trainer: eos follows the last real token, before padding
+        lim = 256 if args.tiny else 160
+        seqs = []
+        for t in texts:
+            s = tok(t, truncation=True, max_length=lim)['input_ids']
+            s = s[0].tolist() if torch.is_tensor(s) else list(s)
+            seqs.append(s + [model.eos_id])
+        L = max(len(s) for s in seqs)
+        ids = torch.full((len(seqs), L), tok.pad_token_id, dtype=torch.long, device=dev)
+        mask = torch.zeros((len(seqs), L), dtype=torch.long, device=dev)
+        for i, s in enumerate(seqs):
+            ids[i, :len(s)] = torch.tensor(s, device=dev)
+            mask[i, :len(s)] = 1
+        return ids, mask
 
     def autocast():
         return torch.autocast(dev, dtype=dtype, enabled=dev == 'cuda')
 
     # frozen reconstructor = the reward
-    rec = Reconstructor(model_name=args.model, dtype=dtype, tiny=args.tiny).to(dev)
+    rec = Reconstructor(model_name=args.recon_model, dtype=dtype, tiny=args.tiny).to(dev)
     rec.load(args.recon)
     rec.eval()
     rec_tok = rec.tokenizer
@@ -110,7 +107,9 @@ def main():
 
     # validation probe of the two quantities of interest: round-trip FVE and
     # ground-truth claim precision (val labels = parse of val captions)
-    ev_rows = list(range(args.n_eval))
+    rng = np.random.default_rng(args.seed)
+    ev_rows = np.sort(rng.choice(len(caps['val']), size=min(args.n_eval, len(caps['val'])),
+                                 replace=False)).tolist()
     ev_truth = [ {k: int(c) for k, c in enumerate(lab) if c != BLANK}
                  for lab in labels_from_captions([caps['val'][r] for r in ev_rows]) ]
     ev_x = torch.from_numpy(acts['val'][ev_rows]).to(dev)
@@ -122,7 +121,6 @@ def main():
         with torch.inference_mode():
             for i in range(0, len(ev_rows), 32):
                 texts += list(model.generate(ev_x[i:i + 32]))
-        texts = [clip(t) for t in texts]
         z = recon_z(texts)
         n_cl = n_ok = n_pos = 0
         for t, truth in zip(texts, ev_truth):
@@ -161,8 +159,7 @@ def main():
     training_mode = args.mode == 'sft_continue'   # dropout on for the SFT control only
     if training_mode:
         model.train()
-    curve = open(f'{args.out}/curve.jsonl', 'a')
-    rng = np.random.default_rng(args.seed)
+    curve = open(f'{args.out}/curve.jsonl', 'w')   # fresh out dir per run; never concatenate curves
     best_fve, t0 = -math.inf, time.time()
 
     def log(r):
@@ -176,12 +173,14 @@ def main():
             best_fve = r['val_roundtrip_fve']
             model.save(f'{args.out}/best_fve')
 
-    log(evaluate(0))
+    r0 = evaluate(0)
+    log(r0)
+    maybe_save(r0)   # step 0 is the baseline: never lose it to a degraded step 50
 
     def seq_logprob(m, x, ids, mask):
         """Token log-probs of ids under m, given x as the soft prefix. (n,L), 0 on padding."""
         _, logits = m(x, ids, mask.long())
-        lp = F.log_softmax(logits[:, m.K - 1:-1].float(), -1).gather(-1, ids[..., None]).squeeze(-1)
+        lp = F.log_softmax(logits[:, m.prefix_len - 1:-1].float(), -1).gather(-1, ids[..., None]).squeeze(-1)
         return lp * mask
 
     order = rng.permutation(len(caps['train']))   # same position sequence in both modes
@@ -195,7 +194,7 @@ def main():
         x = torch.from_numpy(acts['train'][idx]).to(dev)
 
         if args.mode == 'sft_continue':
-            ids, mask = encode_dev([caps['train'][j] for j in idx])
+            ids, mask = encode([caps['train'][j] for j in idx])
             with autocast():
                 loss, _ = model(x, ids, mask)
             opt.zero_grad(set_to_none=True)
@@ -207,10 +206,13 @@ def main():
             G, B = args.group, args.bs
             xg = x.repeat_interleave(G, 0)
             model.eval()
-            with torch.inference_mode():
-                texts = list(model.generate(xg, max_new_tokens=args.max_new_tokens, do_sample=True,
-                                            temperature=args.temperature))
-            texts = [clip(t) for t in texts]
+            # score exactly the sampled tokens: decode/re-encode would change
+            # boundaries and drop the eos, so stopping gets no gradient.
+            # generate_ids samples under its own inference mode and returns normal
+            # tensors, so no outer inference_mode here (it would poison the graph)
+            gids, gmask = model.generate_ids(xg, max_new_tokens=args.max_new_tokens,
+                                             do_sample=True, temperature=args.temperature)
+            texts = [model.decode_ids(row) for row in gids.cpu()]
             # reward: negative round-trip error in normalised activation space
             z_hat = recon_z(texts)
             mse = ((z_hat - znorm('train', idx).repeat_interleave(G, 0)) ** 2).mean(1)
@@ -219,14 +221,13 @@ def main():
             rg = reward.view(B, G)
             adv = ((rg - rg.mean(1, keepdim=True)) / (rg.std(1, keepdim=True) + 1e-4)).view(-1).to(dev)
 
-            enc = encode(texts)
-            ids, mask = enc['input_ids'].to(dev), enc['attention_mask'].to(dev)
-            vmask = valid_mask(ids, model.eos_id) * mask.float()
+            ids, vmask = gids.to(dev), gmask.float().to(dev)
             with autocast():
                 lp = seq_logprob(model, xg, ids, vmask)
                 with torch.no_grad():
                     lp_ref = seq_logprob(ref, xg, ids, vmask)
-            k3 = torch.exp(lp_ref - lp) - (lp_ref - lp) - 1
+            d = (lp_ref - lp).clamp(-10.0, 10.0)   # k3 in log space, no exp overflow
+            k3 = torch.exp(d) - d - 1
             per_tok = -adv[:, None] * lp + args.beta_kl * k3
             loss = (per_tok.sum(1) / vmask.sum(1).clamp(min=1)).mean()
             opt.zero_grad(set_to_none=True)
@@ -236,7 +237,7 @@ def main():
             rec_ = {'step': step, 'loss': loss.item(),
                     'reward_mean': reward.mean().item(), 'reward_std': rg.std(1).mean().item(),
                     'roundtrip_mse': mse.mean().item(), 'parse_rate': parsed.float().mean().item(),
-                    'kl': ((torch.exp(lp_ref - lp) - (lp_ref - lp) - 1) * vmask).sum().item() / vmask.sum().item()}
+                    'kl': (k3 * vmask).sum().item() / vmask.sum().item()}
 
         if step % 10 == 0 or step == 1:
             rec_['elapsed'] = time.time() - t0

@@ -11,9 +11,15 @@ import torch
 import torch.nn.functional as F
 
 from model import Verbalizer, QWEN
-from caption_lib import caption_to_claims, board_to_caption, BLANK
+from caption_lib import caption_to_claims, board_to_caption, first_caption, BLANK
 
 RUN = '../results/run2000'
+CANON = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'sft_data')
+# game-phase ranges (move number, white to move); the constant-guess baseline scores
+# very differently across them, so every claim metric is also reported per range
+MOVE_BINS = [(1, 4), (4, 10), (10, 20), (20, 35), (35, 60), (60, 10**9)]
+START = np.array([10, 8, 9, 11, 12, 9, 8, 10] + [7] * 8 + [BLANK] * 32 + [5] * 8
+                 + [2, 4, 3, 1, 0, 3, 4, 2])   # the starting position, as class labels
 
 
 def material_of(labels):
@@ -50,10 +56,14 @@ def main():
     sel = rng.choice(len(T['acts']), size=min(args.n, len(T['acts'])), replace=False)
     acts = T['acts'][sel].astype(np.float16)
     labels = T['labels'][sel]
+    move_num = np.asarray(T['move_num'][sel]).astype(int)
+    bin_of = np.array([next(k for k, (lo, hi) in enumerate(MOVE_BINS) if lo <= m_ < hi)
+                       for m_ in move_num])
 
     # frozen probe + tau (replicates analyze.py exactly; Xm from train acts)
     p = torch.load(f'{RUN}/probe_L5.pt', map_location='cpu', weights_only=False)
-    Xm = torch.from_numpy(np.load(f'{args.data}/acts_train.npy').astype(np.float32)).mean(0)
+    # always the same centring, whatever subset dataset this arm trained on
+    Xm = torch.from_numpy(np.load(f'{CANON}/acts_train.npy').astype(np.float32)).mean(0)
     W, ym = p['W'].to(dev), p['ym'].to(dev)
     Xm = Xm.to(dev)
     met = json.load(open(f'{RUN}/metrics.json'))
@@ -67,22 +77,34 @@ def main():
                                claim_probe_wrong_right=0,  # probe wrong, caption right
                                both_wrong_same=0, both_wrong_diff=0),
                     conf_accepted_claims=0, conf_accepted_correct=0,
-                    near_miss=dict(displaced=0, invented=0, disp_dist=[]))
+                    near_miss=dict(displaced=0, invented=0, disp_dist=[]),
+                    by_move=[dict(claims=0, correct=0, truth=0, covered=0, boards=0, parsed=0, n=0)
+                             for _ in MOVE_BINS])
 
     stats = new_stats()
     # reference line, no training: caption written from the probe's own reading
     stats_probe = new_stats()
+    # second reference line, no training: always output the starting position
+    stats_const = new_stats()
 
     def score(st, text, j, r):
-        claims, mat = caption_to_claims(text)
+        # the answer is the first caption; loops after it are a format failure,
+        # not extra claims (the parser would otherwise take the union of passes)
+        claims, mat = caption_to_claims(first_caption(text))
         truth = {k: int(c) for k, c in enumerate(labels[r]) if c != BLANK}
         ok_parse = len(claims) > 0 and mat is not None
         st['n'] += 1
         st['parsed'] += int(ok_parse)
+        bm = st['by_move'][bin_of[r]]
+        bm['n'] += 1
+        # truth is counted even for unparsed positions, so silence lowers recall
+        st['truth_squares'] += len(truth)
+        bm['truth'] += len(truth)
         if not ok_parse:
             return None, None, False
-        st['truth_squares'] += len(truth)
         board_ok = claims == truth
+        bm['parsed'] += 1
+        bm['boards'] += int(board_ok)
         st['claims'] += len(claims)
         st['boards_exact'] += int(board_ok)
         st['mat_total'] += 1
@@ -94,16 +116,20 @@ def main():
             hit = truth.get(sq) == cl
             st['correct_claims'] += int(hit)
             st['covered_truth'] += int(hit)
+            bm['claims'] += 1
+            bm['correct'] += int(hit)
+            bm['covered'] += int(hit)
             pright = int(ppred[j, sq]) == (truth.get(sq, -999) if sq in truth else BLANK)
             praw = int(ppred[j, sq]) == cl
             if pright:
                 st['strat']['claim_probe_right'] += 1
                 st['strat']['claim_probe_right_wrong'] += int(not hit)
+            elif hit:
+                st['strat']['claim_probe_wrong_right'] += 1   # caption beats the probe
+            elif praw:
+                st['strat']['both_wrong_same'] += 1   # inherited: caption == probe's wrong reading
             else:
-                if praw and not hit:
-                    st['strat']['both_wrong_same'] += 1   # inherited: caption == probe's wrong reading
-                elif not hit:
-                    st['strat']['both_wrong_diff'] += 1
+                st['strat']['both_wrong_diff'] += 1
             tau = tau_piece if cl != BLANK else tau_empty
             if conf[j, sq].item() >= tau:
                 st['conf_accepted_claims'] += 1
@@ -126,7 +152,7 @@ def main():
             'parse_rate': st['parsed'] / max(st['n'], 1),
             'assertion_precision': st['correct_claims'] / max(st['claims'], 1),
             'claim_recall': st['covered_truth'] / max(st['truth_squares'], 1),
-            'board_exact_rate': st['boards_exact'] / max(st['parsed'], 1),
+            'board_exact_rate': st['boards_exact'] / max(st['n'], 1),
             'material_accuracy': st['mat_correct'] / max(st['mat_total'], 1),
             'conf_verified_claims': st['conf_accepted_claims'],
             'conf_verified_precision': st['conf_accepted_correct'] / max(st['conf_accepted_claims'], 1),
@@ -135,6 +161,11 @@ def main():
                 'displaced_share': nm['displaced'] / max(wrong, 1),
                 'invented_share': nm['invented'] / max(wrong, 1),
                 'displaced_median_chebyshev': float(np.median(nm['disp_dist'])) if nm['disp_dist'] else None},
+            'by_move': [{'moves': f'{lo}-{hi if hi < 10**9 else "+"}', 'n_positions': b['n'],
+                         'precision': b['correct'] / max(b['claims'], 1),
+                         'recall': b['covered'] / max(b['truth'], 1),
+                         'board_exact': b['boards'] / max(b['n'], 1)} for b, (lo, hi) in
+                        zip(st['by_move'], MOVE_BINS)],
         }
 
     examples = []
@@ -153,14 +184,25 @@ def main():
                 if claims is None and len(examples) < 12:
                     examples.append({'kind': 'unparseable', 'text': text[:900]})
                 score(stats_probe, board_to_caption(ppred[j].cpu().numpy()), j, r)
+                score(stats_const, board_to_caption(START), j, r)
                 if claims is not None and len(examples) < 12:
                     examples.append({'kind': 'exact' if board_ok else 'inexact',
                                      'text': text[:900],
                                      'truth': board_to_caption(labels[r])[:900]})
 
+    sv, sc = summary(stats), summary(stats_const)
+    with_claims = [b for b in sv['by_move'] if b['n_positions'] > 0]
+    # move-balanced: every phase range counts equally instead of being weighted by
+    # how many piece claims happen to fall in it
+    sv['balanced_precision'] = float(np.mean([b['precision'] for b in with_claims]))
+    sc_balanced = float(np.mean([b['precision'] for b in sc['by_move'] if b['n_positions'] > 0]))
     m = {'n_positions': stats['n'], 'model': args.model,
-         'verbalizer': summary(stats),
+         'verbalizer': sv,
          'probe_caption_reference': summary(stats_probe),
+         'constant_start_reference': sc,
+         'lift_over_constant': [v['precision'] - c['precision']
+                                for v, c in zip(sv['by_move'], sc['by_move'])],
+         'balanced_lift_over_constant': sv['balanced_precision'] - sc_balanced,
          'examples': examples}
     os.makedirs(os.path.dirname(args.out), exist_ok=True)
     json.dump(m, open(args.out, 'w'), indent=2)

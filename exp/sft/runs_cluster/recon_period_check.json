@@ -1,0 +1,7 @@
+{
+  "n": 16,
+  "note": "truth captions through the frozen reconstructor (runs_cluster/ar_sft/best), 16 test rows, CPU check; FVE in normalised activation space",
+  "with_period": 0.6998,
+  "period_removed": -0.2657,
+  "caption_repeated_twice": -1.9570
+}
