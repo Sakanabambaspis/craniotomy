@@ -121,7 +121,7 @@ function lines(slide, series, cats, x, y, w, h, opt = {}) {
 {
   const s = pres.addSlide(); s.background = { color: BG };
   const v = D.sft;
-  title(s, 'Fluent, well-formed, four claims in five true', '0.5B verbalizer, one epoch, 2,000 held-out positions. A lower bound: every arm predates the EOS fix');
+  title(s, 'Fluent, well-formed, nine claims in ten true', '0.5B verbalizer, one epoch on 50,205 positions; 2,000 held-out test positions, one pass');
   stat(s, M, 1.85, 2.7, pct(v.tok_acc), 'next-token accuracy on captions', PRIMARY, 50);
   stat(s, M + 2.9, 1.85, 2.7, pct(v.parse, 1), 'of captions parse as a legal description', PRIMARY, 50);
   stat(s, M, 3.75, 2.7, pct(v.precision), 'of its piece claims are true', ACCENT, 66);
@@ -133,25 +133,25 @@ function lines(slide, series, cats, x, y, w, h, opt = {}) {
   s.addText(ex.text, { x: x0, y: 4.0, w: w0, h: 1.45, fontSize: 12, fontFace: MONO, color: TEXT, margin: 0, valign: 'top', fill: { color: PALE }, line: { color: LIGHT, width: 1 } });
   s.addText((ex.misread || []).join('    '), { x: x0, y: 5.55, w: w0, h: 0.5, fontSize: 13, bold: true, fontFace: F, color: ACCENT, margin: 0 });
   s.addText('Misread pieces (true square, then claimed square)', { x: x0, y: 6.05, w: w0, h: 0.35, fontSize: 12, fontFace: F, color: MUTED, margin: 0 });
-  source(s, 'Source: sft/runs_cluster/av_sft_data_gt24/verify.json and curve.jsonl (probe-written reference averaged over move ranges)');
-  s.addNotes('This is the headline. By every token-level measure the task looks solved. Checked against the board, one claim in five is false.');
+  source(s, 'Source: sft/runs/clean50k/verify.json and curve.jsonl (probe-written reference averaged over move ranges)');
+  s.addNotes('This is the headline. By every token-level measure the task looks solved. Checked against the board, one claim in ten is false.');
 }
 
 // ---------------------------------------------------------------- 5 phases
 {
   const s = pres.addSlide(); s.background = { color: BG };
-  title(s, 'Where the 80% comes from', 'Claim precision by game phase, against a model that always recites the starting position');
+  title(s, 'Where the 91% comes from', 'Claim precision by game phase, against a model that always recites the starting position');
   const ph = D.sft.phase;
   slideChart(s, [{ name: 'Constant: starting position', values: D.constant.map(x => +(100 * x).toFixed(1)) },
     { name: 'Verbalizer 0.5B', values: ph.by_move.map(x => +(100 * x).toFixed(1)) },
     { name: 'Probe-written reference', values: D.probe_ref.map(x => +(100 * x).toFixed(1)) }], M, 1.75, 8.6, 4.9);
   const lifts = ph.by_move.map((x, i) => 100 * (x - D.constant[i]));
   s.addText('+' + lifts[0].toFixed(0), { x: 9.6, y: 1.9, w: 3.1, h: 0.9, fontSize: 44, bold: true, fontFace: F, color: ACCENT, margin: 0, valign: 'bottom' });
-  s.addText('points over the constant guess in the opening: no better than reciting', { x: 9.6, y: 2.85, w: 3.1, h: 0.8, fontSize: 14, fontFace: F, color: MUTED, margin: 0, valign: 'top' });
+  s.addText('points over reciting the start position in the opening, where almost any method scores high', { x: 9.6, y: 2.85, w: 3.1, h: 0.9, fontSize: 14, fontFace: F, color: MUTED, margin: 0, valign: 'top' });
   s.addText('+' + Math.min(...lifts.slice(2)).toFixed(0) + ' to +' + Math.max(...lifts).toFixed(0), { x: 9.6, y: 3.8, w: 3.1, h: 0.9, fontSize: 44, bold: true, fontFace: F, color: PRIMARY, margin: 0, valign: 'bottom' });
-  s.addText('points from move 10 on. The information is there at every phase (probe 87\u2013100%), so the verbalizer is the bottleneck', { x: 9.6, y: 4.75, w: 3.1, h: 1.3, fontSize: 14, fontFace: F, color: MUTED, margin: 0, valign: 'top' });
-  source(s, 'Source: av_sft_data_gt24/verify.json, 2,000 test positions. Constant reference: the same starting-position caption scored at every position.');
-  s.addNotes('The overall number is opening-weighted, because early boards repeat and boards empty out later. Split by phase, the verbalizer is useless in the opening and genuinely useful from mid-game.');
+  s.addText('points from move 10 on: the constant collapses as the boards diverge, the verbalizer does not', { x: 9.6, y: 4.75, w: 3.1, h: 1.4, fontSize: 14, fontFace: F, color: MUTED, margin: 0, valign: 'top' });
+  source(s, 'Source: sft/runs/clean50k/verify.json, 2,000 test positions. Constant reference: the same starting-position caption scored at every position.');
+  s.addNotes('Precision is high at every phase. What changes is the baseline: in the opening almost any method ties with reciting the start position, and from move 10 the constant collapses while the verbalizer stays between 76 and 92 percent.');
 }
 function slideChart(s, series, x, y, w, h) {
   s.addChart(pres.charts.BAR, series.map(s => ({ name: s.name, labels: RANGES.map(r => 'moves ' + r), values: s.values })),
@@ -188,8 +188,8 @@ function slideChart(s, series, x, y, w, h) {
       s.addText(p.p, { x: cx - 0.17, y: cy - 0.17, w: 0.34, h: 0.34, fontSize: 14, bold: true, fontFace: F, color: PRIMARY, align: 'center', valign: 'middle', margin: 0 });
     }
   });
-  source(s, 'Source: av_sft_data_gt24/verify.json (near-miss and probe stratification). Board: non-pawn pieces of one stored example; arrows run from the true square to the claimed square.');
-  s.addNotes('The verbalizer reads which pieces exist roughly right and places them badly. Eighty-eight in a hundred false claims are on squares where the probe is correct, so they are the verbalizer\u2019s misreadings, not the subject\u2019s.');
+  source(s, 'Source: sft/runs/clean50k/verify.json (near-miss and probe stratification). Board: non-pawn pieces of one stored example; arrows run from the true square to the claimed square.');
+  s.addNotes('The verbalizer reads which pieces exist roughly right and places them badly. Eighty-one in a hundred false claims are on squares where the probe is correct, so they are the verbalizer\u2019s misreadings, not the subject\u2019s.');
 }
 
 // ---------------------------------------------------------------- 6 channel and metric
@@ -198,6 +198,7 @@ function slideChart(s, series, x, y, w, h) {
   title(s, 'The language channel is fine; FVE is not fidelity', 'Reconstructor (Qwen 0.5B) rebuilds the activation from a caption; the frozen probe then reads the rebuilt activation');
   const r = D.recon, p = D.period;
   const vals = [['probe on the real activation', r.direct.sq, PRIMARY], ['caption from the true board', r.truth.sq, PRIMARY],
+    ['caption from the verbalizer', r.av.sq, ACCENT],
     ['caption from the probe\u2019s reading', r.probe.sq, PRIMARY], ['predict the mean activation', r.mean_sq, LIGHT]];
   s.addChart(pres.charts.BAR, [{ name: 'board accuracy after the round trip', labels: vals.map(v => v[0]), values: vals.map(v => +(100 * v[1]).toFixed(1)) }],
     chartBase({ x: M, y: 1.75, w: 8.2, h: 4.8, barDir: 'bar', chartColors: vals.map(v => v[2]), showValue: true, dataLabelPosition: 'outEnd', dataLabelColor: TEXT, dataLabelFontSize: 13, showLegend: false, catAxisLabelFontSize: 13, catAxisOrientation: 'maxMin', valAxisMinVal: 60, valAxisMaxVal: 100, valAxisMajorUnit: 10 }));
@@ -205,9 +206,25 @@ function slideChart(s, series, x, y, w, h) {
   s.addText('points: all that a correct caption loses on the way through English and back', { x: 9.1, y: 2.8, w: 3.6, h: 0.9, fontSize: 14, fontFace: F, color: MUTED, margin: 0, valign: 'top' });
   s.addText((p.with_period - p.period_removed).toFixed(2), { x: 9.1, y: 3.75, w: 3.6, h: 0.9, fontSize: 48, bold: true, fontFace: F, color: ACCENT, margin: 0, valign: 'bottom' });
   s.addText(`FVE lost when the closing full stop is stripped (${p.with_period.toFixed(2)} \u2192 ${p.period_removed.toFixed(2)}): the score reads format as much as content`, { x: 9.1, y: 4.7, w: 3.6, h: 1.0, fontSize: 14, fontFace: F, color: MUTED, margin: 0, valign: 'top' });
-  s.addText(`It also prefers the less accurate text: truth caption FVE ${r.truth.fve.toFixed(2)} against ${r.ridge.fve.toFixed(2)} for a linear readout of the true board, while whole-board exact is ${pct(r.truth.exact)} against ${pct(r.ridge.exact)}.`, { x: 9.1, y: 5.7, w: 3.6, h: 1.3, fontSize: 12, fontFace: F, color: TEXT, margin: 0, valign: 'top' });
-  source(s, 'Source: ar_sft/recon_metrics.json (2,000 test positions) and a 16-position check of the same reconstructor with and without the final period.');
+  s.addText(`The verbalizer\u2019s own text reaches FVE ${r.av.fve.toFixed(2)}, between the truth caption (${r.truth.fve.toFixed(2)}) and a probe-written caption (${r.probe.fve.toFixed(2)}). But FVE prefers the less accurate text: truth ${r.truth.fve.toFixed(2)} against ${r.ridge.fve.toFixed(2)} for a linear readout of the same board, while whole-board exact is ${pct(r.truth.exact)} against ${pct(r.ridge.exact)}.`, { x: 9.1, y: 5.55, w: 3.6, h: 1.5, fontSize: 11.5, fontFace: F, color: TEXT, margin: 0, valign: 'top' });
+  source(s, 'Source: sft/runs/clean50k/recon_clean.json (2,000 test positions) and a 16-position check of the same reconstructor with and without the final period.');
   s.addNotes('Two separate facts. First, English is not a lossy bottleneck: a correct caption carries the board through text within one point. Second, the round-trip score itself is not a fidelity measure: one token at the end moves it by a full unit, and it ranks a less accurate text above a linear readout of the true board.');
+}
+
+// ---------------------------------------------------------------- 7 round-trip RL
+{
+  const s = pres.addSlide(); s.background = { color: BG };
+  title(s, 'The round-trip reward has nothing left to teach', 'GRPO from the clean checkpoint, 800 steps, reward = reconstruction error through the frozen reconstructor; matched supervised control');
+  const g = D.rl.grpo, c = D.rl.control, ceiling = D.recon.truth.fve;
+  const d = g.fve[g.fve.length - 1][1] - g.fve[0][1];
+  lines(s, [{ name: 'round-trip GRPO', values: g.fve.map(x => +x[1].toFixed(4)) },
+    { name: 'supervised control', values: c.fve.map(x => +x[1].toFixed(4)) },
+    { name: 'truth-caption ceiling', values: g.fve.map(() => +ceiling.toFixed(4)) }],
+    g.fve.map(x => String(x[0])), M, 1.75, 7.4, 4.6, { min: 0.55, max: 0.70, unit: 0.05, title: 'validation round-trip fidelity' });
+  stat(s, 8.4, 1.85, 4.3, (d >= 0 ? '+' : '') + d.toFixed(3), `FVE after 800 steps, from ${g.fve[0][1].toFixed(3)}. A truth caption scores ${ceiling.toFixed(3)}`, PRIMARY, 48);
+  stat(s, 8.4, 3.85, 4.3, pct(g.precision), `of claims true on test, against ${pct(D.sft.precision)} before training; board exact ${pct(g.board_exact)} against ${pct(D.sft.board_exact)}`, ACCENT, 60);
+  source(s, 'Source: sft/runs/clean50k_grpo and clean50k_sft_continue: curve.jsonl, verify.json, recon_best_fve.json.');
+  s.addNotes('With a clean starting point the reconstruction reward is flat within noise: 800 steps move FVE by 0.003, claim precision not at all, and board exact falls slightly. The control, trained longer on the truth captions, never beats its own step 0, so its selected checkpoint is the SFT model. The objective has no gradient toward the errors that remain.');
 }
 
 // ---------------------------------------------------------------- 7 questions (design + gate)
@@ -245,7 +262,7 @@ function slideChart(s, series, x, y, w, h) {
 {
   const s = pres.addSlide(); s.background = { color: BG };
   const t = D.v2.treat, c = D.v2.ctrl;
-  title(s, 'Answers to the two new questions', 'Question-token verbalizer, layer 5, 2,000 test positions; the board-only control is trained the same way');
+  title(s, 'Answers to the two new questions', 'Question-token verbalizer, layer 5, 2,000 test positions; earlier 24k arm, before the EOS fix \u2014 read the relative numbers');
   const tp = t.board_all.precision, cp = c ? c.board_all.precision : null;
   stat(s, M, 1.65, 3.7, pct(tp), `board claims in the full description, against ${pct(cp)} for the control that only ever answers about the board`, ACCENT, 52);
   stat(s, M + 4.0, 1.65, 3.7, pct(t.move_move.exact), `"I will play": exact move (${pct(t.move_move.dest)} name the right destination; the probe reads it at 38%)`, PRIMARY, 52);
@@ -273,17 +290,18 @@ function slideChart(s, series, x, y, w, h) {
   const s = pres.addSlide(); s.background = { color: DARK };
   s.addText('Takeaways', { x: M, y: 0.5, w: 12.1, h: 0.8, fontSize: 34, bold: true, fontFace: F, color: PALE, margin: 0 });
   const p = D.period;
+  const lift = D.sft.phase.by_move.map((x, i) => 100 * (x - D.constant[i]));
   const items = [['Fluency is not faithfulness.', `${pct(D.sft.tok_acc)} token accuracy and a ${pct(D.sft.parse)} parse rate sit on top of board claims that are ${pct(D.sft.precision)} true; ${pct(D.sft.verbalizer_side, 0)} of the false claims sit on squares the probe reads correctly.`],
     ['The field\u2019s score is not fidelity.', `A correct caption passes through English within 1 point, yet FVE drops ${(p.with_period - p.period_removed).toFixed(2)} when the final full stop is removed, and it ranks a less accurate caption above a linear readout of the true board.`],
     ['The bottleneck is the mapping, not the labels.', 'Probe-written and ground-truth captions on the same rows reach the same F1, 0.790; a caption written straight from the probe scores 96.9%.'],
-    ['Every number needs its constant.', 'In the opening the verbalizer is no better than reciting the starting position; its real skill starts at move 10.']];
+    ['Every number needs its constant.', `In the opening it is only ${lift[0].toFixed(0)} points above reciting the start position; from move 10 on, ${Math.min(...lift.slice(2)).toFixed(0)} to ${Math.max(...lift).toFixed(0)} points above.`]];
   items.forEach((it, i) => {
     const y = 1.6 + i * 1.28;
     s.addText(String(i + 1), { x: M, y: y - 0.05, w: 0.8, h: 0.9, fontSize: 44, bold: true, fontFace: F, color: ACCENT, margin: 0, valign: 'top' });
     s.addText(it[0], { x: M + 0.9, y, w: 11.2, h: 0.45, fontSize: 21, bold: true, fontFace: F, color: PALE, margin: 0 });
     s.addText(it[1], { x: M + 0.9, y: y + 0.48, w: 11.2, h: 0.6, fontSize: 15, fontFace: F, color: LIGHT, margin: 0, valign: 'top' });
   });
-  source(s, 'Limitations: one subject model, one templated caption style, white-to-move positions only, test games probably seen in the subject\u2019s own training. Next: the fixed pipeline, then round-trip RL from a positive starting FVE.');
+  source(s, 'Limitations: one subject model, one templated caption style, white-to-move positions only, test games probably seen in the subject\u2019s own training. Next: the final report.');
   s.addNotes('Close on the metric finding. The bug list is the answer to \u201chow do you know your numbers are right?\u201d: we audited and withdrew what did not survive.');
 }
 

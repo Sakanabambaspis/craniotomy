@@ -48,11 +48,12 @@ D['probe'] = {
 sp = m.get('split_positions') or m['config']['split_positions']
 D['probe']['split'] = [sp['train'], sp['val_cal'] + sp['val_tau'], sp['test']]
 
-# headline arm: 0.5B, one full epoch on the 24k labelled rows, current code. The original
-# av_sft arm is retired: it ran half a pass, looped past its caption, and its 67% was
-# scored on the union of the repeated clauses (docs/consultation-response.md).
-GT = 'av_sft_data_gt24'
-g = L(os.path.join(RC, GT, 'verify.json'))
+# headline arm: 0.5B, one full epoch on all 50,205 rows with the fixed pipeline
+# (EOS before padding, correct schedule, trainable adapters). It supersedes the
+# 24k arm and the original 50k arm, which ran half a pass and looped.
+CLEAN = os.path.join(EXP, 'sft', 'runs')
+GT = 'clean50k'
+g = L(os.path.join(CLEAN, GT, 'verify.json'))
 v = g['verbalizer']
 st = v['stratification']
 wrong = st['claim_probe_right_wrong'] + st['both_wrong_same'] + st['both_wrong_diff']
@@ -104,29 +105,54 @@ truth_spots = {}
 for s_, c_ in tc.items():
     truth_spots.setdefault(c_, set()).add(s_)
 misread, board = [], []
+used = set()
 for sq, cl in tc.items():
     if CLASS2PIECE[cl][1] == 'p':
         continue
     same = [q for q, c in oc.items() if c == cl]
     # pair with a claimed square of the same piece that no true piece occupies, so the
     # arrow shows the misplacement rather than pointing at a correctly read piece
-    free = [q for q in same if q not in truth_spots.get(cl, set())]
+    free = [q for q in same if q not in truth_spots.get(cl, set()) and q not in used]
     if oc.get(sq) == cl:
+        used.add(sq)
         board.append({'p': CLASS2PIECE[cl][1], 'tf': sq % 8, 'tr': sq // 8, 'cf': sq % 8, 'cr': sq // 8, 'moved': False})
     else:
         q = (free or same or [sq])[0]
+        used.add(q)
         board.append({'p': CLASS2PIECE[cl][1], 'tf': sq % 8, 'tr': sq // 8, 'cf': q % 8, 'cr': q // 8, 'moved': True})
         misread.append(f"{CLASS2PIECE[cl][1]} {square_name(sq)}\u2192{square_name(q) if same else '?'}")
 D['example']['misread'] = misread
 D['example']['board'] = board
 
-r = L(os.path.join(RC, 'ar_sft', 'recon_metrics.json'))
+r = L(os.path.join(CLEAN, GT, 'recon_clean.json'))
 D['recon'] = {'direct': r['direct_probe'], 'mean_sq': r['mean_baseline']['sq'],
               'ridge': r['ridge_truth_board'], 'truth': r['truth_caption'],
               'probe': r['probe_caption'], 'av': r['av_caption']}
-c = curve('ar_sft')
 rows = [json.loads(l) for l in open(os.path.join(RC, 'ar_sft', 'curve.jsonl'))]
 D['recon']['val_fve'] = [[x['step'], x['val_fve']] for x in rows if 'val_fve' in x]
+
+
+def rl(run):
+    base = os.path.join(CLEAN, run)
+    rows = [json.loads(l) for l in open(os.path.join(base, 'curve.jsonl'))]
+    ev = [x for x in rows if 'val_roundtrip_fve' in x]
+    tr = [x for x in rows if 'reward_mean' in x]
+    v = L(os.path.join(base, 'verify.json'))
+    v = v.get('verbalizer', v) if v else None
+    rc = L(os.path.join(base, 'recon_best_fve.json'))
+    return {'fve': [[x['step'], x['val_roundtrip_fve']] for x in ev],
+            'val_precision': [[x['step'], x['val_claim_precision']] for x in ev],
+            'parse': [[x['step'], x['val_parse_rate']] for x in ev],
+            'reward': [[x['step'], x['reward_mean']] for x in tr],
+            'kl': [[x['step'], x['kl']] for x in tr if 'kl' in x],
+            'precision': v['assertion_precision'] if v else None,
+            'recall': v['claim_recall'] if v else None,
+            'board_exact': v['board_exact_rate'] if v else None,
+            'rt_fve': rc['av_caption']['fve'] if rc else None,
+            'rt_sq': rc['av_caption']['sq'] if rc else None}
+
+
+D['rl'] = {'grpo': rl('clean50k_grpo'), 'control': rl('clean50k_sft_continue')}
 
 
 gate = L(os.path.join(EXP, 'results', 'run2000', 'gate_move_eval.json'))

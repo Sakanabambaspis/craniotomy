@@ -1,0 +1,40 @@
+{
+  "config": {
+    "n": 2000,
+    "tiny": false,
+    "av_ckpt": "runs/clean50k_grpo/best_fve"
+  },
+  "direct_probe": {
+    "sq": 0.9601015625,
+    "exact": 0.29
+  },
+  "mean_baseline": {
+    "fve": 0.0,
+    "sq": 0.6744140625,
+    "exact": 0.0
+  },
+  "ridge_truth_board": {
+    "fve": 0.531392281152992,
+    "sq": 0.965265625,
+    "exact": 0.259
+  },
+  "truth_caption": {
+    "fve": 0.6705664754768235,
+    "sq": 0.949890625,
+    "exact": 0.2175,
+    "sq_agree_with_direct": 0.96871875
+  },
+  "probe_caption": {
+    "fve": 0.5614392992933621,
+    "sq": 0.9445,
+    "exact": 0.2055,
+    "sq_agree_with_direct": 0.981609375
+  },
+  "av_caption": {
+    "fve": 0.62200149197201,
+    "sq": 0.9280390625,
+    "exact": 0.19,
+    "sq_agree_with_direct": 0.9516953125,
+    "unparsed": 0
+  }
+}
