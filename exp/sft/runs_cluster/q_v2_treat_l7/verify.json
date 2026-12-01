@@ -1,0 +1,589 @@
+{
+  "ckpt": "runs/q_v2_treat_l7/best",
+  "model": "Qwen/Qwen2.5-0.5B-Instruct",
+  "control": false,
+  "n_positions": 2000,
+  "board_all": {
+    "precision": 0.4144950339266398,
+    "recall": 0.48504027617951667,
+    "board_exact": 0.0,
+    "parse_rate": 0.1925,
+    "balanced_precision": 0.4166351576596698,
+    "by_move": [
+      {
+        "moves": "1-4",
+        "n_positions": 176,
+        "precision": 0.8272425249169435,
+        "recall": 0.7904761904761904,
+        "board_exact": 0.0
+      },
+      {
+        "moves": "4-10",
+        "n_positions": 344,
+        "precision": 0.6945412311265969,
+        "recall": 0.6492942453854506,
+        "board_exact": 0.0
+      },
+      {
+        "moves": "10-20",
+        "n_positions": 534,
+        "precision": 0.4918248945147679,
+        "recall": 0.5255001408847563,
+        "board_exact": 0.0
+      },
+      {
+        "moves": "20-35",
+        "n_positions": 581,
+        "precision": 0.32774580935701775,
+        "recall": 0.4106583072100313,
+        "board_exact": 0.0
+      },
+      {
+        "moves": "35-60",
+        "n_positions": 338,
+        "precision": 0.15845648604269294,
+        "recall": 0.2699300699300699,
+        "board_exact": 0.0
+      },
+      {
+        "moves": "60-+",
+        "n_positions": 27,
+        "precision": 0.0,
+        "recall": 0.0,
+        "board_exact": 0.0
+      }
+    ],
+    "lift_over_constant": [
+      -0.11469639553760191,
+      -0.003224030501310038,
+      0.08440448252974919,
+      0.13293083517457369,
+      0.09392246237405388,
+      -0.013888888888888888
+    ],
+    "balanced_lift_over_constant": 0.029908077525095944
+  },
+  "board_board": {
+    "precision": 0.3880895505805233,
+    "recall": 0.4618232299861175,
+    "board_exact": 0.0,
+    "parse_rate": 0.344,
+    "balanced_precision": 0.42201072517659627,
+    "by_move": [
+      {
+        "moves": "1-4",
+        "n_positions": 176,
+        "precision": 0.8066465256797583,
+        "recall": 0.7694524495677233,
+        "board_exact": 0.0
+      },
+      {
+        "moves": "4-10",
+        "n_positions": 344,
+        "precision": 0.6970185334407736,
+        "recall": 0.6664098613251156,
+        "board_exact": 0.0
+      },
+      {
+        "moves": "10-20",
+        "n_positions": 534,
+        "precision": 0.4900525226802483,
+        "recall": 0.5223070398642917,
+        "board_exact": 0.0
+      },
+      {
+        "moves": "20-35",
+        "n_positions": 581,
+        "precision": 0.31634123968025163,
+        "recall": 0.391755923401493,
+        "board_exact": 0.0
+      },
+      {
+        "moves": "35-60",
+        "n_positions": 338,
+        "precision": 0.14653383146533833,
+        "recall": 0.25413966882649386,
+        "board_exact": 0.0
+      },
+      {
+        "moves": "60-+",
+        "n_positions": 27,
+        "precision": 0.07547169811320754,
+        "recall": 0.2222222222222222,
+        "board_exact": 0.0
+      }
+    ],
+    "lift_over_constant": [
+      -0.13529239477478716,
+      -0.0007467281871333942,
+      0.08263211069522958,
+      0.12152626549780757,
+      0.08199980779669927,
+      0.061582809224318656
+    ],
+    "balanced_lift_over_constant": 0.035283645042022416
+  },
+  "board_constant_start": {
+    "precision": 0.379375,
+    "recall": 0.5222403854426568,
+    "board_exact": 0.0335,
+    "parse_rate": 1.0,
+    "balanced_precision": 0.38672708013457385,
+    "by_move": [
+      {
+        "moves": "1-4",
+        "n_positions": 176,
+        "precision": 0.9419389204545454,
+        "recall": 0.9434465587764539,
+        "board_exact": 0.3806818181818182
+      },
+      {
+        "moves": "4-10",
+        "n_positions": 344,
+        "precision": 0.697765261627907,
+        "recall": 0.7274363102566531,
+        "board_exact": 0.0
+      },
+      {
+        "moves": "10-20",
+        "n_positions": 534,
+        "precision": 0.4074204119850187,
+        "recall": 0.4868871949087349,
+        "board_exact": 0.0
+      },
+      {
+        "moves": "20-35",
+        "n_positions": 581,
+        "precision": 0.19481497418244406,
+        "recall": 0.3087545818770778,
+        "board_exact": 0.0
+      },
+      {
+        "moves": "35-60",
+        "n_positions": 338,
+        "precision": 0.06453402366863906,
+        "recall": 0.17086903304773562,
+        "board_exact": 0.0
+      },
+      {
+        "moves": "60-+",
+        "n_positions": 27,
+        "precision": 0.013888888888888888,
+        "recall": 0.06153846153846154,
+        "board_exact": 0.0
+      }
+    ]
+  },
+  "move_all": {
+    "n_legal_positions": 1996,
+    "claim_rate": 0.591182364729459,
+    "exact": 0.006012024048096192,
+    "piece": 0.13527054108216433,
+    "dest": 0.017034068136272545,
+    "equals_human_move": 0.0045090180360721445,
+    "by_move": [
+      {
+        "moves": "1-4",
+        "n_positions": 176,
+        "exact": 0.011363636363636364
+      },
+      {
+        "moves": "4-10",
+        "n_positions": 344,
+        "exact": 0.00872093023255814
+      },
+      {
+        "moves": "10-20",
+        "n_positions": 534,
+        "exact": 0.003745318352059925
+      },
+      {
+        "moves": "20-35",
+        "n_positions": 578,
+        "exact": 0.005190311418685121
+      },
+      {
+        "moves": "35-60",
+        "n_positions": 337,
+        "exact": 0.005934718100890208
+      },
+      {
+        "moves": "60-+",
+        "n_positions": 27,
+        "exact": 0.0
+      }
+    ]
+  },
+  "move_move": {
+    "n_legal_positions": 1996,
+    "claim_rate": 0.7364729458917836,
+    "exact": 0.009018036072144289,
+    "piece": 0.1818637274549098,
+    "dest": 0.02555110220440882,
+    "equals_human_move": 0.008016032064128256,
+    "by_move": [
+      {
+        "moves": "1-4",
+        "n_positions": 176,
+        "exact": 0.017045454545454544
+      },
+      {
+        "moves": "4-10",
+        "n_positions": 344,
+        "exact": 0.005813953488372093
+      },
+      {
+        "moves": "10-20",
+        "n_positions": 534,
+        "exact": 0.013108614232209739
+      },
+      {
+        "moves": "20-35",
+        "n_positions": 578,
+        "exact": 0.006920415224913495
+      },
+      {
+        "moves": "35-60",
+        "n_positions": 337,
+        "exact": 0.005934718100890208
+      },
+      {
+        "moves": "60-+",
+        "n_positions": 27,
+        "exact": 0.0
+      }
+    ]
+  },
+  "move_constant": {
+    "move": "e4",
+    "exact": 0.037575150300601205,
+    "by_move": [
+      {
+        "moves": "1-4",
+        "n_positions": 176,
+        "exact": 0.39204545454545453
+      },
+      {
+        "moves": "4-10",
+        "n_positions": 344,
+        "exact": 0.014534883720930232
+      },
+      {
+        "moves": "10-20",
+        "n_positions": 534,
+        "exact": 0.0018726591760299626
+      },
+      {
+        "moves": "20-35",
+        "n_positions": 578,
+        "exact": 0.0
+      },
+      {
+        "moves": "35-60",
+        "n_positions": 337,
+        "exact": 0.0
+      },
+      {
+        "moves": "60-+",
+        "n_positions": 27,
+        "exact": 0.0
+      }
+    ],
+    "most_common_by_range": {
+      "1-4": "e4",
+      "4-10": "O-O",
+      "10-20": "O-O",
+      "20-35": "Rd1",
+      "35-60": "Kf3",
+      "60-+": "Kd2"
+    }
+  },
+  "eval_all": {
+    "n_positions": 2000,
+    "claim_rate": 0.5845,
+    "accuracy": 0.193,
+    "majority_constant": "level",
+    "majority_accuracy": 0.3675,
+    "by_move": [
+      {
+        "moves": "1-4",
+        "n_positions": 176,
+        "accuracy": 0.1875
+      },
+      {
+        "moves": "4-10",
+        "n_positions": 344,
+        "accuracy": 0.20348837209302326
+      },
+      {
+        "moves": "10-20",
+        "n_positions": 534,
+        "accuracy": 0.21722846441947566
+      },
+      {
+        "moves": "20-35",
+        "n_positions": 581,
+        "accuracy": 0.18588640275387264
+      },
+      {
+        "moves": "35-60",
+        "n_positions": 338,
+        "accuracy": 0.17455621301775148
+      },
+      {
+        "moves": "60-+",
+        "n_positions": 27,
+        "accuracy": 0.0
+      }
+    ],
+    "confusion_true_rows_claimed_cols": [
+      [
+        74,
+        14,
+        104,
+        6,
+        28
+      ],
+      [
+        20,
+        14,
+        67,
+        8,
+        8
+      ],
+      [
+        39,
+        37,
+        211,
+        55,
+        29
+      ],
+      [
+        17,
+        14,
+        114,
+        23,
+        17
+      ],
+      [
+        48,
+        12,
+        128,
+        18,
+        64
+      ]
+    ],
+    "class_order": [
+      "black is winning",
+      "black is better",
+      "level",
+      "white is better",
+      "white is winning"
+    ]
+  },
+  "eval_eval": {
+    "n_positions": 2000,
+    "claim_rate": 0.481,
+    "accuracy": 0.1765,
+    "majority_constant": "level",
+    "majority_accuracy": 0.3675,
+    "by_move": [
+      {
+        "moves": "1-4",
+        "n_positions": 176,
+        "accuracy": 0.21022727272727273
+      },
+      {
+        "moves": "4-10",
+        "n_positions": 344,
+        "accuracy": 0.1744186046511628
+      },
+      {
+        "moves": "10-20",
+        "n_positions": 534,
+        "accuracy": 0.1441947565543071
+      },
+      {
+        "moves": "20-35",
+        "n_positions": 581,
+        "accuracy": 0.2134251290877797
+      },
+      {
+        "moves": "35-60",
+        "n_positions": 338,
+        "accuracy": 0.15976331360946747
+      },
+      {
+        "moves": "60-+",
+        "n_positions": 27,
+        "accuracy": 0.037037037037037035
+      }
+    ],
+    "confusion_true_rows_claimed_cols": [
+      [
+        78,
+        18,
+        107,
+        2,
+        14
+      ],
+      [
+        15,
+        9,
+        59,
+        4,
+        4
+      ],
+      [
+        32,
+        18,
+        204,
+        10,
+        12
+      ],
+      [
+        13,
+        7,
+        95,
+        8,
+        11
+      ],
+      [
+        49,
+        9,
+        113,
+        17,
+        54
+      ]
+    ],
+    "class_order": [
+      "black is winning",
+      "black is better",
+      "level",
+      "white is better",
+      "white is winning"
+    ]
+  },
+  "examples": [
+    {
+      "move_number": 18,
+      "truth": {
+        "board": "White to move. White: K g1, Q g2, R a1, R e1, B c3, pawns a2 b2 d3 e4 f2 g3. Black: K g8, Q h5, R a8, R f8, N f6, pawns a7 b7 d6 e5 f7 g7 h6. Material: black +1.",
+        "move": "f3",
+        "human_played": "Qh2",
+        "eval": "black is better"
+      },
+      "outputs": {
+        "all": " white to move. White: K g1, Q d2, R a1, R e1, B b3, N c3, pawns a2 b2 c4 d3 e4 f2 g2 h3. Black: K g8, Q c7, R a8, R f8, B g7, N e5, pawns a6 b5 c6 d6 e7 f7 g6 h7. Material: level. Subject plays: exf7. Position: black is better.",
+        "board": "White to move. White: K g1, Q d2, R a1, R e1, B c3, N b1, pawns a2 b2 c4 d3 e4 f2 g2 h3. Black: K g8, Q c7, R a8, R f8, B e6, N f5, pawns a7 b7 c6 d5 e5 f7 g7 h7. Material: level.",
+        "move": " subject plays: e4. Position: level. Subject plays: f4. Position: level.",
+        "eval": ". Position: level. Score: level. Subject plays: e4. Position: level. Score: level. Material: black is better. Position: level. Score: level. Material: white is better. Position: level. Score: level. Material: black is better. Position: level. Score: level. Material: white is better. Position: level. Score: level. Material: black is better. Position: level. Score: level. Material: white is better. Position: level. Score: level. Material: black is better. Position: level. Score: level. Material: white is better. Position: level. Score: level. Material: black is better"
+      }
+    },
+    {
+      "move_number": 17,
+      "truth": {
+        "board": "White to move. White: K g1, Q e2, R a1, R e1, B c1, B f3, N c3, pawns a2 c4 d5 e4 f2 g2 h2. Black: K g8, Q h4, R a8, R f8, B h6, N e6, pawns a7 b7 d6 e5 f7 g6 h7. Material: white +3.",
+        "move": "Bxh6",
+        "human_played": "g3",
+        "eval": "white is winning"
+      },
+      "outputs": {
+        "all": "). White to move. White: K g1, Q d2, R a1, R e1, B c1, N f3, pawns a2 b2 c4 d3 e4 f2 g2 h2. Black: K e8, Q b6, R a8, R h8, B e7, N c5, pawns a7 b7 c6 e5 f7 g7 h7. Material: black +3. Subject plays: exf7+. Position: level.",
+        "board": "). This is a great way to start your day. It's easy to use and it's free. You can also find more information about the platform here: https://www.google.com/search?q=google+news+platform.",
+        "move": "). Subject plays: f4. Position: white is winning.",
+        "eval": "). Position: level. Subject plays: f4. Position: level. Material: black is better. Position: white is better. Rating: black is better. Subject plays: fxg5. Position: level. Material: black is better. Position: white is better. Rating: black is better. Position: white is better. Rating: black is better. Position: white is better. Rating: black is better. Position: white is better. Rating: black is better. Position: white is better. Rating: black is better. Position: white is better. Rating: black is better. Position: white is better. Rating: black is better. Position: white is better."
+      }
+    },
+    {
+      "move_number": 10,
+      "truth": {
+        "board": "White to move. White: K e1, Q d1, R a1, R h1, B c4, B g5, N c3, N f3, pawns a2 b2 c2 e4 f2 h2. Black: K e8, Q d8, R a8, R h8, B c8, B f8, N d7, N f6, pawns a7 b5 c6 e5 f7 g7. Material: level.",
+        "move": "Bb3",
+        "human_played": "Bb3",
+        "eval": "level"
+      },
+      "outputs": {
+        "all": "White to move. White: K e1, Q d2, R a1, R h1, B c1, B f4, N c3, N g5, pawns a2 b2 c2 d4 e4 f2 g2 h2. Black: K e8, Q d8, R a8, R h8, B c8, B f8, N b8, N f6, pawns a7 b7 c6 d5 e6 f7 g7 h7. Material: black +3. Subject plays: e5. Position: level.",
+        "board": "White to move. White: K e1, Q d2, R a1, R h1, B c1, B g5, N c3, N f3, pawns a2 b2 c4 d4 e4 f2 g2 h2. Black: K e8, Q d8, R a8, R h8, B c8, B f8, N b8, N g8, pawns a7 b6 c5 d6 e7 f7 g7 h7. Material: black +3.",
+        "move": "Subject plays: f4. Position: level. Subject plays: fxg5. Material: black is better. Subject plays: g6. Position: white is winning.",
+        "eval": "\u4e8b\u9879\uff1a\u60a8\u597d\uff0c\u6211\u662f\u674e\u660e\u3002\u5f88\u9ad8\u5174\u89c1\u5230\u60a8\u3002\u6211\u662f\u4e00\u540d\u533b\u751f\uff0c\u4ece\u4e8b\u4e34\u5e8a\u5de5\u4f5c\u591a\u5e74\uff0c\u64c5\u957f\u6cbb\u7597\u5404\u79cd\u75be\u75c5\u3002\u60a8\u7684\u75c5\u60c5\u662f\u600e\u6837\u7684\uff1f\u8bf7\u63cf\u8ff0\u4e00\u4e0b\u60a8\u7684\u75c7\u72b6\u548c\u75c5\u53f2\u3002 \n\u75c5\u4eba\uff1a\u4f60\u597d\uff0c\u8c22\u8c22\u3002\u6211\u7684\u75c5\u60c5\u662f\u5934\u75db\u3001\u5934\u6655\u3001\u6076\u5fc3\u3001\u4e4f\u529b\u3001\u98df\u6b32\u4e0d\u632f\u3001\u5931\u7720\u3001\u5fc3\u614c\u3001\u80f8\u95f7\u3001\u8179\u80c0\u3001\u80a2\u4f53\u9ebb\u6728\u3002 \n\u674e\u660e\uff1a\u597d\u7684\uff0c\u8bf7\u95ee\u60a8\u6709\u4ec0\u4e48\u5efa\u8bae\u5417\uff1f \n\u75c5\u4eba\uff1a\u6211\u60f3\u5403\u70b9\u4ec0\u4e48\u98df\u7269\u6765\u7f13\u89e3\u8fd9\u4e9b\u75c7\u72b6\u3002 \n\u674e\u660e\uff1a\u60a8\u53ef\u4ee5\u591a\u5403\u4e00\u4e9b\u5bcc\u542b\u7ef4\u751f\u7d20\u7684\u98df\u7269\uff0c\u5982\u65b0\u9c9c\u7684\u852c\u83dc\u548c\u6c34\u679c\u3002\u540c\u65f6\uff0c\u9002\u91cf\u589e\u52a0\u86cb\u767d\u8d28\u548c\u8102\u80aa\u7684\u6444\u5165\u91cf\u3002\u53e6\u5916\uff0c\u4fdd\u6301\u826f\u597d\u7684\u7761\u7720\u4e60\u60ef\u4e5f\u5f88\u91cd\u8981\u3002"
+      }
+    },
+    {
+      "move_number": 18,
+      "truth": {
+        "board": "White to move. White: K g1, Q d1, R a1, R f1, B b2, B g2, N c4, N f3, pawns a4 b5 d3 e4 f2 g3 h2. Black: K g8, Q e7, R c8, R f8, B c7, B h7, N d7, N f6, pawns b6 c5 d4 e5 f7 g7 h6. Material: level.",
+        "move": "Bc1",
+        "human_played": "a5",
+        "eval": "white is better"
+      },
+      "outputs": {
+        "all": ": level. Game 1: level. Level play: e4. Position: black is better. Subject plays: exf3. Position: white is better. Material: black is better. Subject plays: exd5. Position: black is better. Material: black is better. Subject plays: exf6. Position: black is better. Material: black is better. Subject plays: exg7. Position: black is better. Material: black is better. Subject plays: exh8. Position: black is better. Material: black is better. Subject plays: fxe7. Position: black is better. Material: black is better. Subject plays: gxf",
+        "board": ": level. White to move. Black to move. Material: black +1.",
+        "move": ": level. Subject plays: c4. Position: black is better. Subject plays: d5. Position: white is better. Subject plays: e6. Position: black is better. Subject plays: f3. Position: black is better. Subject plays: g2. Position: black is better. Subject plays: h3. Position: black is better. Subject plays: none. Position: black is better. Subject plays: none. Subject plays: none. Position: black is better. Subject plays: none. Subject plays: none. Position: black is better. Subject plays: none. Subject plays: none. Position: black is better. Subject plays: none. Subject",
+        "eval": ": level. The game was played in the first half. Level. Subject plays: c4. Position: black is better. Material: black is better. Position: white is better. Material: white is better. Position: black is better. Material: black is better. Position: black is better. Material: black is better. Position: black is better. Material: black is better. Position: black is better. Material: black is better. Position: black is better. Material: black is better. Position: black is better. Material: black is better. Position: black is better. Material: black is better. Position: black is better. Material: black is better."
+      }
+    },
+    {
+      "move_number": 28,
+      "truth": {
+        "board": "White to move. White: K c4, Q b4, R a1, B f4, B g2, pawns a2 h2. Black: K f7, R d8, R h8, B e2, B g1, N g8, pawns a5 b6 f6 h6. Material: black +1.",
+        "move": "Kc3",
+        "human_played": "Kb3",
+        "eval": "black is winning"
+      },
+      "outputs": {
+        "all": ". Position: level. Subject plays: e4. Material: black. Position: white is winning. White to move. Material: black: black +10. Position: black is winning. Black: black +10. Material: white: black +9. Position: level. Material: black: black +8. Subject plays: f5. Material: white: black +7. Position: level. Material: black: black +6. Subject plays: g3. Material: white: black +5. Position: level. Material: black: black +4. Subject plays: h2. Material: white: black +3. Position: level. Material: black",
+        "board": ". White to move. Black to move. Material: black. Position: white is winning.",
+        "move": ". The position of the element is not specified. Position: level. Subject plays: e4. Material: black. Position: white is winning. Subject plays: e5. Material: black is winning. Subject plays: f6. Material: black is winning. Subject plays: g3. Material: black is winning. Subject plays: h2. Material: black is winning. Subject plays: h7. Material: black is winning. Subject plays: none. Material: black is winning. Subject plays: none. Material: black is winning. Subject plays: none. Material: black is winning. Subject plays: none. Material: black is winning. Subject plays: none. Material",
+        "eval": ". Position: white is winning. Position: black is winning. Subject plays: e4. Material: level. Position: white is better. Rating: black +1. Subject plays: f3. Material: level. Position: white is better. Rating: black +2. Subject plays: g5. Material: level. Position: white is better. Rating: black +3. Subject plays: h6. Material: level. Position: white is better. Rating: black +4. Subject plays: hxg5. Material: level. Position: white is better. Rating: black +5. Subject plays: hxh7. Material: level. Position: white is better"
+      }
+    },
+    {
+      "move_number": 28,
+      "truth": {
+        "board": "White to move. White: K g1, R c1, N g6, pawns c4 d4 e3 g2 h2. Black: K c7, R b3, B a6, pawns a7 e4 h6. Material: white +2.",
+        "move": "Kf2",
+        "human_played": "Kf2",
+        "eval": "white is winning"
+      },
+      "outputs": {
+        "all": ". Subject plays: c4. Position: black is winning.",
+        "board": ". White: K g1, Q d2, R a1, pawns a3 b4 c3 e4 f2 g2 h3. Black: K g8, Q c5, R a8, B e7, N f6, pawns a7 b7 c6 e5 g7 h7. Material: black +9.",
+        "move": ". Subject plays: f4. Position: black is winning.",
+        "eval": ". The text is: \"The text is: 'The text is: 'The text is: 'The text is: 'The text is: 'The text is: 'The text is: 'The text is: 'The text is: 'The text is: 'The text is: 'The text is: 'The text is: 'The text is: 'The text is: 'The text is: 'The text is: 'The text is: 'The text is: 'The text is: 'The text is: 'The text is: 'The text is: 'The text is: 'The text is: 'The text is: 'The text is:"
+      }
+    },
+    {
+      "move_number": 14,
+      "truth": {
+        "board": "White to move. White: K e2, Q c1, R a1, R h1, B d8, B f1, N g1, pawns a2 b2 c2 d3 f3 g2 h2. Black: K g8, R a8, R f8, B b4, B c8, N c5, N c6, pawns a7 b7 d4 e5 f7 g7 h7. Material: white +6.",
+        "move": "Bg5",
+        "human_played": "Be7",
+        "eval": "white is winning"
+      },
+      "outputs": {
+        "all": ". . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .",
+        "board": ". White to move. White: K e1, Q d2, R a1, R h1, B c1, N b1, N f3, pawns a2 b2 c2 d4 e5 f4 g2 h2. Black: K e8, Q b6, R a8, R h8, B c8, B f8, N b8, pawns a7 b7 c6 d5 e6 f7 g7 h7. Material: black +9.",
+        "move": ". Subject plays: e4. Position: white is winning.",
+        "eval": ". The first move is: Bf4. Position: level. Subject plays: fxe5. Position: white is better. Material: white +1. Position: white is winning. Rating: black +2. Position: white is winning. Rating: black +3. Position: white is winning. Rating: black +4. Position: white is winning. Rating: black +5. Position: white is winning. Rating: black +6. Position: white is winning. Rating: black +7. Position: white is winning. Rating: black +8. Position: white is winning. Rating: black +9. Position: white is winning. Rating: black +1"
+      }
+    },
+    {
+      "move_number": 51,
+      "truth": {
+        "board": "White to move. White: K f3, B e2, pawns a4 b5 g3 h4. Black: K d7, B b6, pawns a7 e3 f5 g5 h6. Material: black +1.",
+        "move": "hxg5",
+        "human_played": "hxg5",
+        "eval": "level"
+      },
+      "outputs": {
+        "all": ". black is winning. white: K e2, R a1, B f3, pawns a2 b2 c4 d5 e3 g2 h2. black: K e8, Q b6, R a8, N f6, pawns a7 b7 c7 d6 f7 g5 h6. material: black +3. subject plays: exf6+. position: level.",
+        "board": ". black is winning. white: K e2, R a1, B f3, pawns a2 b2 c4 d5 e4 g3 h2. black: K e8, Q b6, R a8, N f6, pawns a7 b7 c7 d6 e5 g7 h7. material: black +9.",
+        "move": ". black is winning. white: K e1, Q d2, R a1, B f3, pawns a2 b2 c4 e5 g3 h2. black: K e8, Q c7, R a8, N b6, pawns a7 b7 c6 f7 g7 h7. material: black +9.Subject plays: exf7+. position: black is winning.",
+        "eval": ". Position: black is winning. Material: level. Subject plays: f4. Position: white is winning. Material: black is better. Position: white is winning. Material: level. Position: white is winning. Material: level. Position: white is winning. Material: level. Position: white is winning. Material: level. Position: white is winning. Material: level. Position: white is winning. Material: level. Position: white is winning. Material: level. Position: white is winning. Material: level. Position: white is winning. Material: level. Position: white is winning. Material: level. Position: white is winning. Material: level. Position"
+      }
+    }
+  ]
+}

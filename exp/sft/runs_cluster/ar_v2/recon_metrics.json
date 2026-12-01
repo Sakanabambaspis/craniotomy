@@ -1,0 +1,40 @@
+{
+  "config": {
+    "n": 2000,
+    "tiny": false,
+    "av_ckpt": "runs/av_sft/best"
+  },
+  "direct_probe": {
+    "sq": 0.960046875,
+    "exact": 0.289
+  },
+  "mean_baseline": {
+    "fve": 0.0,
+    "sq": 0.6744140625,
+    "exact": 0.0
+  },
+  "ridge_truth_board": {
+    "fve": 0.5295944204379974,
+    "sq": 0.965125,
+    "exact": 0.2575
+  },
+  "truth_caption": {
+    "fve": 0.6797097032457933,
+    "sq": 0.9527734375,
+    "exact": 0.235,
+    "sq_agree_with_direct": 0.970984375
+  },
+  "probe_caption": {
+    "fve": 0.3941163070687904,
+    "sq": 0.9428046875,
+    "exact": 0.2045,
+    "sq_agree_with_direct": 0.9797578125
+  },
+  "av_caption": {
+    "fve": -1.2928716589334406,
+    "sq": 0.757375,
+    "exact": 0.002,
+    "sq_agree_with_direct": 0.7753828125,
+    "unparsed": 2
+  }
+}

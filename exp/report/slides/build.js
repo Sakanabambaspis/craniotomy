@@ -285,34 +285,38 @@ function slideChart(s, series, x, y, w, h) {
 // ---------------------------------------------------------------- 12 results questions
 {
   const s = pres.addSlide(); s.background = { color: BG };
-  const t = D.v2.treat, c = D.v2.ctrl;
-  if (t) {
-    title(s, 'Answers to the two new questions', 'Question-token verbalizer, 2,000 test positions, each question asked at every position');
-    stat(s, M, 1.8, 2.9, pct(t.move_move.exact), `"I will play": exact match with the model\u2019s own move when asked directly (constant guess ${pct(t.move_constant.exact, 1)})`, PRIMARY, 50);
-    stat(s, M + 3.1, 1.8, 2.9, pct(t.eval_eval.accuracy), `"Who is winning": agreement with Stockfish when asked directly (majority guess ${pct(t.eval_eval.majority_accuracy, 1)})`, PRIMARY, 50);
-    stat(s, M + 6.2, 1.8, 2.9, pct(t.board_all.precision), `board claims in the full description, against ${pct(c ? c.board_all.precision : NaN)} for the board-only control`, ACCENT, 50);
-    const mm = t.move_move, ee = t.eval_eval;
-    lines(s, [{ name: 'move exact', values: mm.by_move.map(b => +(100 * b.exact).toFixed(1)) }, { name: 'move, constant', values: t.move_constant.by_move.map(b => +(100 * b.exact).toFixed(1)) },
-      { name: 'evaluation agreement', values: ee.by_move.map(b => +(100 * b.accuracy).toFixed(1)) }], RANGES.map(r => 'moves ' + r), M, 4.05, 8.2, 2.75, { unit: 25 });
-    const ex = t.examples.find(e => e.outputs.all && e.outputs.all.length > 60) || t.examples[0];
-    s.addText('FULL DESCRIPTION (asked for everything)', { x: 9.1, y: 4.05, w: 3.6, h: 0.3, fontSize: 12, bold: true, fontFace: F, color: MUTED, margin: 0 });
-    s.addText(ex.outputs.all, { x: 9.1, y: 4.35, w: 3.6, h: 2.1, fontSize: 11, fontFace: MONO, color: TEXT, margin: [0.08, 0.08, 0.08, 0.08], valign: 'top', fill: { color: PALE }, line: { color: LIGHT, width: 1 } });
-    s.addText(`truth: ${ex.truth.move} played   |   ${ex.truth.eval}`, { x: 9.1, y: 6.45, w: 3.6, h: 0.3, fontSize: 12, bold: true, fontFace: F, color: ACCENT, margin: 0 });
-    s.addNotes('Move and evaluation claims, scored against their referees, with the constant guesses beside them.');
-  } else {
-    title(s, 'Answers to the two new questions', 'Training in progress on the cluster');
-    s.addText('Results pending', { x: M, y: 3.2, w: 12.1, h: 1.0, fontSize: 40, bold: true, fontFace: F, color: ACCENT, margin: 0, align: 'center' });
-  }
-  source(s, 'Source: q_v2_treat/verify.json and q_v2_ctrl/verify.json.');
+  const t = D.v2.treat, c = D.v2.ctrl, l7 = D.v2.l7;
+  title(s, 'Answers to the two new questions', 'Question-token verbalizer, layer 5, 2,000 test positions; the board-only control is trained the same way');
+  const tp = t.board_all.precision, cp = c ? c.board_all.precision : null;
+  stat(s, M, 1.65, 2.9, pct(tp), `board claims in the full description, against ${pct(cp)} for the control that only ever answers about the board`, ACCENT, 52);
+  stat(s, M + 3.05, 1.65, 2.9, pct(t.move_move.exact), `"I will play": exact match with the model\u2019s own move (${pct(t.move_constant.exact, 1)} for the most common move)`, PRIMARY, 52);
+  stat(s, M + 6.1, 1.65, 2.9, pct(t.eval_eval.accuracy), `"Who is winning": agrees with Stockfish (${pct(t.eval_eval.majority_accuracy, 1)} for guessing the majority)`, PRIMARY, 52);
+  stat(s, M + 9.15, 1.65, 2.9, pct(l7.board_all.precision), 'the same model asked about layer 7, where the move is more readable', MID, 52);
+  lines(s, [{ name: 'board: treatment', values: t.board_all.by_move.map(b => +(100 * b.precision).toFixed(1)) },
+    { name: 'board: control', values: c ? c.board_all.by_move.map(b => +(100 * b.precision).toFixed(1)) : [] },
+    { name: 'evaluation answer', values: t.eval_eval.by_move.map(b => +(100 * b.accuracy).toFixed(1)) },
+    { name: 'move answer', values: t.move_move.by_move.map(b => +(100 * b.exact).toFixed(1)) }],
+    RANGES.map(r => 'moves ' + r), M, 3.75, 7.4, 3.1);
+  const ex = t.examples.find(e => (e.outputs.board || '').length > 100) || t.examples[0];
+  s.addText('SAME POSITION, THREE QUESTIONS', { x: 8.4, y: 3.75, w: 4.3, h: 0.3, fontSize: 12, bold: true, fontFace: F, color: MUTED, margin: 0 });
+  const qs = [['board', ex.outputs.board], ['I will play', ex.outputs.move], ['who is winning', ex.outputs.eval]];
+  qs.forEach((q, i) => {
+    const y = 4.08 + i * 0.86;
+    s.addText(q[0], { x: 8.4, y, w: 4.3, h: 0.25, fontSize: 11, bold: true, fontFace: F, color: PRIMARY, margin: 0 });
+    s.addText((q[1] || '').slice(0, 150), { x: 8.4, y: y + 0.25, w: 4.3, h: 0.6, fontSize: 10, fontFace: MONO, color: TEXT, margin: 0, valign: 'top', fill: { color: PALE }, line: { color: LIGHT, width: 0.75 } });
+  });
+  s.addText(`truth: ${ex.truth.move} (human played ${ex.truth.human_played}); Stockfish: ${ex.truth.eval}`, { x: 8.4, y: 6.65, w: 4.3, h: 0.3, fontSize: 11, bold: true, fontFace: F, color: ACCENT, margin: 0 });
+  source(s, 'Sources: q_v2_treat/verify.json, q_v2_ctrl/verify.json, q_v2_treat_l7/verify.json. Probe gate: the move is linearly readable at 38% (layer 5) and 49% (layer 7).');
+  s.addNotes('Read honestly. The control matches or beats the treatment on the board (0.835 vs 0.782): the extra questions did not buy board accuracy. The move answer (14.5%) sits well above the 3.8% most-common-move guess but below the probe gate, and the model names the moving piece far more often (54%) than it names the square. The evaluation answer (62%) beats the majority guess but the gate already showed the board alone predicts 60%, so most of it is the position. Layer 7: this 0.5B model cannot read the later layer, even though the move is more readable there. The decision is partly readable, and a language model at this size reads it less well than a linear probe.');
 }
 
 // ---------------------------------------------------------------- 13 takeaways
 {
   const s = pres.addSlide(); s.background = { color: DARK };
   s.addText('Takeaways', { x: M, y: 0.5, w: 12.1, h: 0.8, fontSize: 34, bold: true, fontFace: F, color: PALE, margin: 0 });
-  const items = [['Fluency is not faithfulness.', '95.5% token accuracy and a 100% parse rate sit on top of claims that are two-thirds true.'],
+  const items = [['Fluency is not faithfulness.', `${pct(D.sft.tok_acc)} token accuracy and a 100% parse rate sit on top of board claims that are ${pct(D.sft.precision)} true.`],
     ['Truth needs a referee.', 'The round trip went up under its own training while truth did not, and with no warm-start the reward climbed while zero outputs were descriptions.'],
-    ['It is not size, and not language.', '0.5B to 7B makes no difference; a correct caption survives the passage through English within 1 point.'],
+    ['It is not size, and not language.', '0.5B to 7B makes no difference, and a correct caption survives the passage through English within 1 point. The decision is partly readable, but less so through this verbalizer than through a linear probe.'],
     ['Every number needs its constant.', 'In the opening the verbalizer is no better than reciting the starting position; its real skill starts at move 10.']];
   items.forEach((it, i) => {
     const y = 1.6 + i * 1.28;

@@ -142,7 +142,9 @@ if g:
     g['legal_rate'] = L(os.path.join(EXP, 'sft', 'sft_data_v2', 'manifest.json'))
     g['legal_rate'] = (g['legal_rate'] or {}).get('greedy_move_legal_rate', 0.9984)
 D['gate'] = g
-D['v2'] = {'treat': L(os.path.join(RC, 'q_v2_treat', 'verify.json')), 'ctrl': L(os.path.join(RC, 'q_v2_ctrl', 'verify.json'))}
+D['v2'] = {'treat': L(os.path.join(RC, 'q_v2_treat', 'verify.json')), 'ctrl': L(os.path.join(RC, 'q_v2_ctrl', 'verify.json')),
+           'l7': L(os.path.join(RC, 'q_v2_treat_l7', 'verify.json'))}
+D['recon_v2'] = L(os.path.join(RC, 'ar_v2', 'recon_metrics.json'))
 D['v2_manifest'] = L(os.path.join(EXP, 'sft', 'sft_data_v2', 'manifest.json'))
 
 def clean(o):   # JSON has no NaN

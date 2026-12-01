@@ -1,0 +1,299 @@
+{
+  "ckpt": "runs/q_v2_ctrl/best",
+  "model": "Qwen/Qwen2.5-0.5B-Instruct",
+  "control": true,
+  "n_positions": 2000,
+  "board_all": {
+    "precision": 0.8350779047660671,
+    "recall": 0.821947861997763,
+    "board_exact": 0.177,
+    "parse_rate": 1.0,
+    "balanced_precision": 0.777855830245408,
+    "by_move": [
+      {
+        "moves": "1-4",
+        "n_positions": 176,
+        "precision": 0.9966180135279459,
+        "recall": 0.9957318157567135,
+        "board_exact": 0.9204545454545454
+      },
+      {
+        "moves": "4-10",
+        "n_positions": 344,
+        "precision": 0.9580519356986588,
+        "recall": 0.9538782081636519,
+        "board_exact": 0.4069767441860465
+      },
+      {
+        "moves": "10-20",
+        "n_positions": 534,
+        "precision": 0.8372126231615022,
+        "recall": 0.8200573466675991,
+        "board_exact": 0.06928838951310862
+      },
+      {
+        "moves": "20-35",
+        "n_positions": 581,
+        "precision": 0.7175673296954761,
+        "recall": 0.6949961640098883,
+        "board_exact": 0.01549053356282272
+      },
+      {
+        "moves": "35-60",
+        "n_positions": 338,
+        "precision": 0.6297662976629766,
+        "recall": 0.6266829865361077,
+        "board_exact": 0.014792899408284023
+      },
+      {
+        "moves": "60-+",
+        "n_positions": 27,
+        "precision": 0.5279187817258884,
+        "recall": 0.5333333333333333,
+        "board_exact": 0.037037037037037035
+      }
+    ],
+    "lift_over_constant": [
+      0.054679093073400464,
+      0.2602866740707518,
+      0.42979221117648353,
+      0.522752355513032,
+      0.5652322739943376,
+      0.5140298928369995
+    ],
+    "balanced_lift_over_constant": 0.3911287501108342
+  },
+  "board_board": {
+    "precision": 0.8336247977965286,
+    "recall": 0.8202486449281596,
+    "board_exact": 0.1745,
+    "parse_rate": 1.0,
+    "balanced_precision": 0.7742401650783002,
+    "by_move": [
+      {
+        "moves": "1-4",
+        "n_positions": 176,
+        "precision": 0.9967960128159488,
+        "recall": 0.9959096567668504,
+        "board_exact": 0.9147727272727273
+      },
+      {
+        "moves": "4-10",
+        "n_positions": 344,
+        "precision": 0.9570803197563761,
+        "recall": 0.9524576190927171,
+        "board_exact": 0.4011627906976744
+      },
+      {
+        "moves": "10-20",
+        "n_positions": 534,
+        "precision": 0.8349639362993644,
+        "recall": 0.8176795580110497,
+        "board_exact": 0.06928838951310862
+      },
+      {
+        "moves": "20-35",
+        "n_positions": 581,
+        "precision": 0.7177362482369535,
+        "recall": 0.6940584775381468,
+        "board_exact": 0.012048192771084338
+      },
+      {
+        "moves": "35-60",
+        "n_positions": 338,
+        "precision": 0.6238644733611588,
+        "recall": 0.62203182374541,
+        "board_exact": 0.014792899408284023
+      },
+      {
+        "moves": "60-+",
+        "n_positions": 27,
+        "precision": 0.515,
+        "recall": 0.5282051282051282,
+        "board_exact": 0.037037037037037035
+      }
+    ],
+    "lift_over_constant": [
+      0.05485709236140335,
+      0.2593150581284691,
+      0.42754352431434567,
+      0.5229212740545094,
+      0.5593304496925198,
+      0.5011111111111112
+    ],
+    "balanced_lift_over_constant": 0.3875130849437263
+  },
+  "board_constant_start": {
+    "precision": 0.379375,
+    "recall": 0.5222403854426568,
+    "board_exact": 0.0335,
+    "parse_rate": 1.0,
+    "balanced_precision": 0.38672708013457385,
+    "by_move": [
+      {
+        "moves": "1-4",
+        "n_positions": 176,
+        "precision": 0.9419389204545454,
+        "recall": 0.9434465587764539,
+        "board_exact": 0.3806818181818182
+      },
+      {
+        "moves": "4-10",
+        "n_positions": 344,
+        "precision": 0.697765261627907,
+        "recall": 0.7274363102566531,
+        "board_exact": 0.0
+      },
+      {
+        "moves": "10-20",
+        "n_positions": 534,
+        "precision": 0.4074204119850187,
+        "recall": 0.4868871949087349,
+        "board_exact": 0.0
+      },
+      {
+        "moves": "20-35",
+        "n_positions": 581,
+        "precision": 0.19481497418244406,
+        "recall": 0.3087545818770778,
+        "board_exact": 0.0
+      },
+      {
+        "moves": "35-60",
+        "n_positions": 338,
+        "precision": 0.06453402366863906,
+        "recall": 0.17086903304773562,
+        "board_exact": 0.0
+      },
+      {
+        "moves": "60-+",
+        "n_positions": 27,
+        "precision": 0.013888888888888888,
+        "recall": 0.06153846153846154,
+        "board_exact": 0.0
+      }
+    ]
+  },
+  "examples": [
+    {
+      "move_number": 18,
+      "truth": {
+        "board": "White to move. White: K g1, Q g2, R a1, R e1, B c3, pawns a2 b2 d3 e4 f2 g3. Black: K g8, Q h5, R a8, R f8, N f6, pawns a7 b7 d6 e5 f7 g7 h6. Material: black +1.",
+        "move": "f3",
+        "human_played": "Qh2",
+        "eval": "black is better"
+      },
+      "outputs": {
+        "all": "White to move. White: K g1, Q g3, R a1, R e1, pawns a2 b2 c3 d3 e4 f2 g2. Black: K g8, Q h5, R a8, R f8, N f6, pawns a7 b7 d6 e5 f7 g7 h6. Material: black +2. That is all.",
+        "board": "White to move. White: K g1, Q g3, R a1, R e1, pawns a2 b2 c3 d3 e4 f2 g2. Black: K g8, Q h5, R a8, R f8, N f6, pawns a7 b7 d6 e5 f7 g7 h6. Material: black +2. That is all.",
+        "move": "White to move. White: K g1, Q g3, R a1, R e1, pawns a2 b2 c3 d3 e4 f2 g2. Black: K g8, Q h5, R a8, R f8, N f6, pawns a7 b7 d6 e5 f7 g7 h6. Material: black +2. That is all.",
+        "eval": "White to move. White: K g1, Q g3, R a1, R e1, pawns a2 b2 c3 d3 e4 f2 g2. Black: K g8, Q h5, R a8, R f8, N f6, pawns a7 b7 d6 e5 f7 g7 h6. Material: black +2. That is all."
+      }
+    },
+    {
+      "move_number": 17,
+      "truth": {
+        "board": "White to move. White: K g1, Q e2, R a1, R e1, B c1, B f3, N c3, pawns a2 c4 d5 e4 f2 g2 h2. Black: K g8, Q h4, R a8, R f8, B h6, N e6, pawns a7 b7 d6 e5 f7 g6 h7. Material: white +3.",
+        "move": "Bxh6",
+        "human_played": "g3",
+        "eval": "white is winning"
+      },
+      "outputs": {
+        "all": "White to move. White: K g1, Q e2, R a1, R f1, B c1, B d3, N c3, pawns a2 c4 d5 e4 f2 g2 h2. Black: K g8, Q h6, R a8, R f8, B e5, N e7, pawns a7 b6 d6 e6 f7 g6 h7. Material: white +3. That is all.",
+        "board": "White to move. White: K g1, Q e2, R a1, R f1, B c1, B d3, N c3, pawns a2 c4 d5 e4 f2 g2 h2. Black: K g8, Q h6, R a8, R f8, B e5, N e7, pawns a7 b6 d6 e6 f7 g6 h7. Material: white +3. That is all.",
+        "move": "White to move. White: K g1, Q e2, R a1, R f1, B c1, B d3, N c3, pawns a2 c4 d5 e4 f2 g2 h2. Black: K g8, Q h6, R a8, R f8, B e5, N e7, pawns a7 b6 d6 e6 f7 g6 h7. Material: white +3. That is all.",
+        "eval": "White to move. White: K g1, Q e2, R a1, R f1, B c1, B d3, N c3, pawns a2 c4 d5 e4 f2 g2 h2. Black: K g8, Q h6, R a8, R f8, B e5, N e7, pawns a7 b6 d6 e6 f7 g6 h7. Material: white +3. That is all."
+      }
+    },
+    {
+      "move_number": 10,
+      "truth": {
+        "board": "White to move. White: K e1, Q d1, R a1, R h1, B c4, B g5, N c3, N f3, pawns a2 b2 c2 e4 f2 h2. Black: K e8, Q d8, R a8, R h8, B c8, B f8, N d7, N f6, pawns a7 b5 c6 e5 f7 g7. Material: level.",
+        "move": "Bb3",
+        "human_played": "Bb3",
+        "eval": "level"
+      },
+      "outputs": {
+        "all": "White to move. White: K e1, Q d1, R a1, R h1, B c4, B g5, N c3, N f3, pawns a2 b2 c2 e4 f2 h2. Black: K e8, Q d8, R a8, R h8, B c8, B f8, N d7, N f6, pawns a6 b5 c6 e5 f7 g7 h6. Material: black +1. That is all.",
+        "board": "White to move. White: K e1, Q d1, R a1, R h1, B c4, B g5, N c3, N f3, pawns a2 b2 c2 e4 f2 h2. Black: K e8, Q d8, R a8, R h8, B c8, B f8, N d7, N f6, pawns a6 b5 c6 e5 f7 g7 h6. Material: black +1. That is all.",
+        "move": "White to move. White: K e1, Q d1, R a1, R h1, B c4, B g5, N c3, N f3, pawns a2 b2 c2 e4 f2 h2. Black: K e8, Q d8, R a8, R h8, B c8, B f8, N d7, N f6, pawns a6 b5 c6 e5 f7 g7 h6. Material: black +1. That is all.",
+        "eval": "White to move. White: K e1, Q d1, R a1, R h1, B c4, B g5, N c3, N f3, pawns a2 b2 c2 e4 f2 h2. Black: K e8, Q d8, R a8, R h8, B c8, B f8, N d7, N f6, pawns a6 b5 c6 e5 f7 g7 h6. Material: black +1. That is all."
+      }
+    },
+    {
+      "move_number": 18,
+      "truth": {
+        "board": "White to move. White: K g1, Q d1, R a1, R f1, B b2, B g2, N c4, N f3, pawns a4 b5 d3 e4 f2 g3 h2. Black: K g8, Q e7, R c8, R f8, B c7, B h7, N d7, N f6, pawns b6 c5 d4 e5 f7 g7 h6. Material: level.",
+        "move": "Bc1",
+        "human_played": "a5",
+        "eval": "white is better"
+      },
+      "outputs": {
+        "all": "White to move. White: K g1, Q d1, R a1, R f1, B b2, B g2, N c4, N f3, pawns a5 b5 d3 e4 f2 g3 h2. Black: K g8, Q c7, R a8, R f8, B b6, B e7, N d7, N f6, pawns b4 c5 d4 e5 f7 g7 h6. Material: level. That is all.",
+        "board": "White to move. White: K g1, Q d1, R a1, R f1, B b2, B g2, N c4, N f3, pawns a5 b5 d3 e4 f2 g3 h2. Black: K g8, Q c7, R a8, R f8, B b6, B e7, N d7, N f6, pawns b4 c5 d4 e5 f7 g7 h6. Material: level. That is all.",
+        "move": "White to move. White: K g1, Q d1, R a1, R f1, B b2, B g2, N c4, N f3, pawns a5 b5 d3 e4 f2 g3 h2. Black: K g8, Q c7, R a8, R f8, B b6, B e7, N d7, N f6, pawns b4 c5 d4 e5 f7 g7 h6. Material: level. That is all.",
+        "eval": "White to move. White: K g1, Q d1, R a1, R f1, B b2, B g2, N c4, N f3, pawns a5 b5 d3 e4 f2 g3 h2. Black: K g8, Q c7, R a8, R f8, B b6, B e7, N d7, N f6, pawns b4 c5 d4 e5 f7 g7 h6. Material: level. That is all."
+      }
+    },
+    {
+      "move_number": 28,
+      "truth": {
+        "board": "White to move. White: K c4, Q b4, R a1, B f4, B g2, pawns a2 h2. Black: K f7, R d8, R h8, B e2, B g1, N g8, pawns a5 b6 f6 h6. Material: black +1.",
+        "move": "Kc3",
+        "human_played": "Kb3",
+        "eval": "black is winning"
+      },
+      "outputs": {
+        "all": "White to move. White: K c4, R a1, B f4, B g2, pawns a2 b6 h3. Black: K d8, R d8, R h1, B e2, B h5, N f6, pawns a7 b7 f5 h7. Material: black +3. That is all.",
+        "board": "White to move. White: K c4, R a1, B f4, B g2, pawns a2 b6 h3. Black: K d8, R d8, R h1, B e2, B h5, N f6, pawns a7 b7 f5 h7. Material: black +3. That is all.",
+        "move": "White to move. White: K c4, R a1, B f4, B g2, pawns a2 b6 h3. Black: K d8, R d8, R h1, B e2, B h5, N f6, pawns a7 b7 f5 h7. Material: black +3. That is all.",
+        "eval": "White to move. White: K c4, R a1, B f4, B g2, pawns a2 b6 h3. Black: K d8, R b4, R d8, B e2, B h5, N f6, pawns a7 b7 f5 h7. Material: black +3. That is all."
+      }
+    },
+    {
+      "move_number": 28,
+      "truth": {
+        "board": "White to move. White: K g1, R c1, N g6, pawns c4 d4 e3 g2 h2. Black: K c7, R b3, B a6, pawns a7 e4 h6. Material: white +2.",
+        "move": "Kf2",
+        "human_played": "Kf2",
+        "eval": "white is winning"
+      },
+      "outputs": {
+        "all": "White to move. White: K g1, R c1, N e3, pawns c4 d4 e3 g2 h2. Black: K c7, R b3, B a6, pawns a5 e4 h7. Material: white +2. That is all.",
+        "board": "White to move. White: K g1, R c1, N e3, pawns c4 d4 e3 g2 h2. Black: K c7, R b3, B a6, pawns a5 e4 h7. Material: white +3. That is all.",
+        "move": "White to move. White: K g1, R c1, N e3, pawns c4 d4 e3 g2 h2. Black: K c7, R b3, B a6, pawns a5 e4 h7. Material: white +2. That is all.",
+        "eval": "White to move. White: K g1, R c1, N e3, pawns c4 d4 e3 g2 h2. Black: K c7, R b3, B a6, pawns a5 e4 h7. Material: white +2. That is all."
+      }
+    },
+    {
+      "move_number": 14,
+      "truth": {
+        "board": "White to move. White: K e2, Q c1, R a1, R h1, B d8, B f1, N g1, pawns a2 b2 c2 d3 f3 g2 h2. Black: K g8, R a8, R f8, B b4, B c8, N c5, N c6, pawns a7 b7 d4 e5 f7 g7 h7. Material: white +6.",
+        "move": "Bg5",
+        "human_played": "Be7",
+        "eval": "white is winning"
+      },
+      "outputs": {
+        "all": "White to move. White: K e2, Q d1, R a1, R h1, B c1, B f1, N g1, pawns a2 b2 c2 d3 f3 g2 h2. Black: K g8, R a8, R f8, B c5, B c8, N c6, N c7, pawns a7 b4 b7 d4 e5 f7 g7 h7. Material: white +1. That is all.",
+        "board": "White to move. White: K e2, Q d1, R a1, R h1, B c1, B f1, N g1, pawns a2 b2 c2 d3 f3 g2 h2. Black: K g8, Q c5, R a8, R f8, B c4, B c8, N c6, pawns a7 b7 d4 e5 f7 g7 h7. Material: white +3. That is all.",
+        "move": "White to move. White: K e2, Q d1, R a1, R h1, B c1, B f1, N g1, pawns a2 b2 c2 d3 f3 g2 h2. Black: K g8, R a8, R f8, B c5, B c8, N c6, N c7, pawns a7 b4 b7 d4 e5 f7 g7 h7. Material: white +2. That is all.",
+        "eval": "White to move. White: K e2, Q d1, R a1, R h1, B c1, B f1, N g1, pawns a2 b2 c2 d3 f3 g2 h2. Black: K g8, R a8, R f8, B c5, B c8, N c6, N c7, pawns a7 b4 b7 d4 e5 f7 g7 h7. Material: white +2. That is all."
+      }
+    },
+    {
+      "move_number": 51,
+      "truth": {
+        "board": "White to move. White: K f3, B e2, pawns a4 b5 g3 h4. Black: K d7, B b6, pawns a7 e3 f5 g5 h6. Material: black +1.",
+        "move": "hxg5",
+        "human_played": "hxg5",
+        "eval": "level"
+      },
+      "outputs": {
+        "all": "White to move. White: K f3, B e2, pawns a4 b6 e3 g3 h5. Black: K d7, B b5, pawns a7 f5 g5 h6. Material: black +1. That is all.",
+        "board": "White to move. White: K f3, B e2, pawns a4 b6 e3 g3 h5. Black: K d7, B b5, N e7, pawns a5 f5 g5 h6. Material: black +1. That is all.",
+        "move": "White to move. White: K f3, B e2, pawns a4 b6 e3 g5 h4. Black: K d7, B b5, pawns a5 f5 g6 h5. Material: black +1. That is all.",
+        "eval": "White to move. White: K f3, B e2, pawns a4 b6 e3 g3 h5. Black: K d7, B b5, N e7, pawns a5 f5 g5 h6. Material: black +1. That is all."
+      }
+    }
+  ]
+}
