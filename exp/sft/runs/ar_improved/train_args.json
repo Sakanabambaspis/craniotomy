@@ -1,0 +1,20 @@
+{
+  "data": "sft_data",
+  "out": "runs/ar_improved",
+  "av_ckpt": "runs/clean50k/best",
+  "av_model": "Qwen/Qwen2.5-0.5B-Instruct",
+  "tiny": false,
+  "model": "Qwen/Qwen2.5-0.5B-Instruct",
+  "bs": 16,
+  "accum": 1,
+  "lr_head": 0.001,
+  "lr_lm": 0.0001,
+  "max_steps": 9414,
+  "epochs": 3,
+  "eval_every": 1000,
+  "n": 2000,
+  "skip_train": false,
+  "seed": 0,
+  "pool": "mean",
+  "head_type": "mlp"
+}

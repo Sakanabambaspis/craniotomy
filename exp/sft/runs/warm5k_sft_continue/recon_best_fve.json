@@ -1,0 +1,49 @@
+{
+  "config": {
+    "n": 2000,
+    "tiny": false,
+    "av_ckpt": "runs/warm5k_sft_continue/best_fve"
+  },
+  "direct_probe": {
+    "sq": 0.9601015625,
+    "sq_occupied": 0.8999397745848748,
+    "exact": 0.29
+  },
+  "mean_baseline": {
+    "fve": 0.0,
+    "sq": 0.6744140625,
+    "sq_occupied": 0.2947818979609395,
+    "exact": 0.0
+  },
+  "ridge_truth_board": {
+    "fve": 0.531392281152992,
+    "sq": 0.965265625,
+    "sq_occupied": 0.9047578077948895,
+    "exact": 0.259
+  },
+  "truth_caption": {
+    "fve": 0.6705664754768235,
+    "sq": 0.949890625,
+    "sq_occupied": 0.8721715563967994,
+    "exact": 0.2175,
+    "sq_agree_with_direct": 0.96871875,
+    "sq_occupied_agree_with_direct": 0.9095897215887281
+  },
+  "probe_caption": {
+    "fve": 0.5614392992933621,
+    "sq": 0.9445,
+    "sq_occupied": 0.8608362729071668,
+    "exact": 0.2055,
+    "sq_agree_with_direct": 0.981609375,
+    "sq_occupied_agree_with_direct": 0.9458389894853093
+  },
+  "av_caption": {
+    "fve": 0.11001185430077376,
+    "sq": 0.7674375,
+    "sq_occupied": 0.6083197109180074,
+    "exact": 0.0605,
+    "sq_agree_with_direct": 0.7910390625,
+    "sq_occupied_agree_with_direct": 0.5161628769378267,
+    "unparsed": 28
+  }
+}

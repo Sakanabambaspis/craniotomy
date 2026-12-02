@@ -19,13 +19,16 @@ TARGET_MODULES = ['q_proj', 'k_proj', 'v_proj', 'o_proj', 'gate_proj', 'up_proj'
 
 
 class Reconstructor(nn.Module):
-    """Last-token hidden state -> linear head -> (normalised) activation."""
+    """Hidden state -> head -> (normalised) activation."""
 
     def __init__(self, model_name=QWEN, d_act=512, lora_r=32, lora_alpha=64,
-                 dtype=torch.bfloat16, tiny=False):
+                 dtype=torch.bfloat16, tiny=False, pool='last', head_type='linear'):
         super().__init__()
         from peft import LoraConfig, get_peft_model
         self.tiny = tiny
+        self.pool = pool
+        self.head_type = head_type
+        self.d_act = d_act
         if tiny:
             from transformers import GPT2Config, GPT2LMHeadModel
             from model import CharTokenizer
@@ -43,26 +46,48 @@ class Reconstructor(nn.Module):
             self.lm = get_peft_model(self.lm, LoraConfig(
                 r=lora_r, lora_alpha=lora_alpha, lora_dropout=0.05,
                 target_modules=TARGET_MODULES, task_type='CAUSAL_LM'))
-        self.head = nn.Linear(self.lm.config.hidden_size, d_act)
+        self.d_model = self.lm.config.hidden_size
+        self.head = self._make_head(head_type)
+
+    def _make_head(self, head_type):
+        if head_type == 'mlp':
+            return nn.Sequential(
+                nn.Linear(self.d_model, self.d_model),
+                nn.GELU(),
+                nn.Linear(self.d_model, self.d_act),
+            )
+        return nn.Linear(self.d_model, self.d_act)
 
     def forward(self, ids, mask):
         """ids/mask: (B,L) caption tokens -> (B,512) normalised activation prediction."""
         out = self.lm(input_ids=ids, attention_mask=mask, output_hidden_states=True)
         h = out.hidden_states[-1]
-        last = mask.sum(1) - 1
-        return self.head(h[torch.arange(len(last), device=h.device), last].float())
+        if self.pool == 'mean':
+            m = mask.unsqueeze(-1).float()
+            pooled = (h.float() * m).sum(1) / m.sum(1).clamp(min=1.0)
+        else:
+            last = mask.sum(1) - 1
+            pooled = h[torch.arange(len(last), device=h.device), last].float()
+        return self.head(pooled)
 
     def trainable_parameters(self):
         return list(self.head.parameters()) + [p for p in self.lm.parameters() if p.requires_grad]
 
     def save(self, out_dir):
         os.makedirs(out_dir, exist_ok=True)
-        torch.save({'head': self.head.state_dict()}, f'{out_dir}/recon_head.pt')
+        torch.save({'head': self.head.state_dict(), 'pool': self.pool, 'head_type': self.head_type},
+                   f'{out_dir}/recon_head.pt')
         if not self.tiny:
             self.lm.save_pretrained(f'{out_dir}/adapters')
 
     def load(self, out_dir):
         ck = torch.load(f'{out_dir}/recon_head.pt', map_location='cpu', weights_only=False)
+        self.pool = ck.get('pool', 'last')
+        ht = ck.get('head_type', 'linear')
+        if ht != self.head_type:
+            dev = next(self.head.parameters()).device
+            self.head_type = ht
+            self.head = self._make_head(ht).to(dev)
         self.head.load_state_dict(ck['head'])
         if not self.tiny:
             from peft import PeftModel
@@ -111,6 +136,8 @@ def main():
     ap.add_argument('--n', type=int, default=2000)
     ap.add_argument('--skip_train', action='store_true', help='evaluate an existing checkpoint')
     ap.add_argument('--seed', type=int, default=0)
+    ap.add_argument('--pool', choices=['last', 'mean'], default='last')
+    ap.add_argument('--head_type', choices=['linear', 'mlp'], default='linear')
     args = ap.parse_args()
     torch.manual_seed(args.seed)
     dev = 'cuda' if torch.cuda.is_available() else 'cpu'
@@ -135,7 +162,8 @@ def main():
     ns = np.load(f'{args.data}/norm_stats.npz')
     mean, std = ns['mean'].astype(np.float32), ns['std'].astype(np.float32)
 
-    model = Reconstructor(model_name=args.model, dtype=dtype, tiny=args.tiny).to(dev)
+    model = Reconstructor(model_name=args.model, dtype=dtype, tiny=args.tiny,
+                          pool=args.pool, head_type=args.head_type).to(dev)
     tok = model.tokenizer
     maxlen = 256 if args.tiny else 160
 
@@ -170,8 +198,9 @@ def main():
         opt = torch.optim.AdamW([{'params': model.head.parameters(), 'lr': args.lr_head},
                                  {'params': [p for p in model.lm.parameters() if p.requires_grad],
                                   'lr': args.lr_lm}], weight_decay=0.01)
+        n_micro = min(args.max_steps, args.epochs * math.ceil(len(caps['train']) / args.bs))
         sched = torch.optim.lr_scheduler.OneCycleLR(
-            opt, max_lr=[args.lr_head, args.lr_lm], total_steps=args.max_steps,
+            opt, max_lr=[args.lr_head, args.lr_lm], total_steps=max(1, n_micro // args.accum),
             pct_start=0.03, anneal_strategy='cos')
         curve = open(f'{args.out}/curve.jsonl', 'a')
         best_val, step, t0 = math.inf, 0, time.time()
@@ -234,11 +263,14 @@ def main():
 
     def board_scores(pred):
         t = np.asarray(labels)
-        return {'sq': float((pred == t).mean()), 'exact': float((pred == t).all(1).mean())}
+        occ = t != BLANK
+        return {'sq': float((pred == t).mean()),
+                'sq_occupied': float((pred[occ] == t[occ]).mean()),
+                'exact': float((pred == t).all(1).mean())}
 
     def z_of(z):
         pred = decode(denorm(z))
-        return {'fve': fve(z, zt), **board_scores(pred)}
+        return {'fve': fve(z, zt), **board_scores(pred), '_pred': pred}
 
     def recon(texts):
         out = []
@@ -260,14 +292,19 @@ def main():
         res = {'config': {'n': int(len(sel)), 'tiny': args.tiny, 'av_ckpt': args.av_ckpt},
                'direct_probe': board_scores(direct)}
         res['mean_baseline'] = z_of(torch.zeros_like(zt))
+        res['mean_baseline'].pop('_pred', None)
 
         # ridge from the one-hot board: how much of x is board at all
         Atr = onehot(labels_from_captions(caps['train']))
         R = np.linalg.solve(Atr.T @ Atr + 1e-2 * len(Atr) * np.eye(Atr.shape[1]),
                             Atr.T @ ((acts['train'] - mean) / std).astype(np.float64))
         res['ridge_truth_board'] = z_of(torch.from_numpy((onehot(labels) @ R).astype(np.float32)))
+        res['ridge_truth_board'].pop('_pred', None)
 
-        av = Verbalizer(model_name=args.av_model, dtype=dtype, tiny=args.tiny).to(dev)
+        av_ck = torch.load(f'{args.av_ckpt}/verbalizer_P.pt', map_location='cpu', weights_only=False)
+        av = Verbalizer(model_name=args.av_model, K=av_ck.get('K', 16),
+                        proj=av_ck.get('proj', 'linear'), full_ft=av_ck.get('full_ft', False),
+                        dtype=dtype, tiny=args.tiny).to(dev)
         av.load(args.av_ckpt)
         av.eval()
         gen = []
@@ -283,8 +320,12 @@ def main():
                    ('av_caption', gen_clip)]
         for name, texts in sources:
             z = recon(texts)
-            res[name] = z_of(z)
-            res[name]['sq_agree_with_direct'] = float((decode(denorm(z)) == direct).mean())
+            d = z_of(z)
+            pred_z = d.pop('_pred')
+            occ_union = (direct != BLANK) | (pred_z != BLANK)
+            d['sq_agree_with_direct'] = float((pred_z == direct).mean())
+            d['sq_occupied_agree_with_direct'] = float((pred_z[occ_union] == direct[occ_union]).mean()) if occ_union.any() else 1.0
+            res[name] = d
         res['av_caption']['unparsed'] = int(sum(caption_to_claims(t)[1] is None for t in gen_clip))
         json.dump(gen_clip[:12], open(f'{args.out}/roundtrip_examples.json', 'w'), indent=2)
     json.dump(res, open(f'{args.out}/recon_metrics.json', 'w'), indent=2)

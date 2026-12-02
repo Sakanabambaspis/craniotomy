@@ -53,10 +53,13 @@ D['probe']['split'] = [sp['train'], sp['val_cal'] + sp['val_tau'], sp['test']]
 # 24k arm and the original 50k arm, which ran half a pass and looped.
 CLEAN = os.path.join(EXP, 'sft', 'runs')
 GT = 'clean50k'
-g = L(os.path.join(CLEAN, GT, 'verify.json'))
+g = L(os.path.join(CLEAN, GT, 'verify_v2metrics.json')) or L(os.path.join(CLEAN, GT, 'verify.json'))
 v = g['verbalizer']
 st = v['stratification']
 wrong = st['claim_probe_right_wrong'] + st['both_wrong_same'] + st['both_wrong_diff']
+rel_st = v.get('released_stratification')
+rel_wrong = (rel_st['claim_probe_right_wrong'] + rel_st['both_wrong_same'] + rel_st['both_wrong_diff']) if rel_st else 0
+stats_all = L(os.path.join(CLEAN, 'stats_summary.json'))
 c = curve(GT)
 withpos = [b for b in v['by_move'] if b['n_positions'] > 0]
 D['sft'] = {
@@ -68,6 +71,10 @@ D['sft'] = {
     'disp_median': v['near_miss']['displaced_median_chebyshev'],
     'verbalizer_side': st['claim_probe_right_wrong'] / wrong,
     'inherited': (st['both_wrong_same'] + st['both_wrong_diff']) / wrong,
+    'rel_verbalizer_side': (rel_st['claim_probe_right_wrong'] / rel_wrong) if rel_wrong else None,
+    'rel_inherited': ((rel_st['both_wrong_same'] + rel_st['both_wrong_diff']) / rel_wrong) if rel_wrong else None,
+    'probe_wrong_cap_right': st.get('claim_probe_wrong_right', 0),
+    'rel_probe_wrong_cap_right': rel_st.get('claim_probe_wrong_right', 0) if rel_st else None,
     'phase': {'precision': v['assertion_precision'], 'recall': v['claim_recall'],
               'balanced': float(np.mean([b['precision'] for b in withpos])) if withpos else None,
               'by_move': [b['precision'] for b in v['by_move']],
@@ -124,7 +131,7 @@ for sq, cl in tc.items():
 D['example']['misread'] = misread
 D['example']['board'] = board
 
-r = L(os.path.join(CLEAN, GT, 'recon_clean.json'))
+r = L(os.path.join(CLEAN, GT, 'recon_occ.json')) or L(os.path.join(CLEAN, GT, 'recon_clean.json'))
 D['recon'] = {'direct': r['direct_probe'], 'mean_sq': r['mean_baseline']['sq'],
               'ridge': r['ridge_truth_board'], 'truth': r['truth_caption'],
               'probe': r['probe_caption'], 'av': r['av_caption']}
@@ -137,9 +144,9 @@ def rl(run):
     rows = [json.loads(l) for l in open(os.path.join(base, 'curve.jsonl'))]
     ev = [x for x in rows if 'val_roundtrip_fve' in x]
     tr = [x for x in rows if 'reward_mean' in x]
-    v = L(os.path.join(base, 'verify.json'))
+    v = L(os.path.join(base, 'verify_v2metrics.json')) or L(os.path.join(base, 'verify.json'))
     v = v.get('verbalizer', v) if v else None
-    rc = L(os.path.join(base, 'recon_best_fve.json'))
+    rc = L(os.path.join(base, 'recon_occ.json')) or L(os.path.join(base, 'recon_best_fve.json')) or L(os.path.join(base, 'recon_clean.json'))
     return {'fve': [[x['step'], x['val_roundtrip_fve']] for x in ev],
             'val_precision': [[x['step'], x['val_claim_precision']] for x in ev],
             'parse': [[x['step'], x['val_parse_rate']] for x in ev],
@@ -152,7 +159,22 @@ def rl(run):
             'rt_sq': rc['av_caption']['sq'] if rc else None}
 
 
-D['rl'] = {'grpo': rl('clean50k_grpo'), 'control': rl('clean50k_sft_continue')}
+D['rl'] = {
+    'grpo': rl('clean50k_grpo'),
+    'drgrpo': rl('clean50k_drgrpo'),
+    'control': rl('clean50k_sft_continue'),
+    'warm5k': rl('warm5k_drgrpo'),
+    'warm5k_ctrl': rl('warm5k_sft_continue'),
+}
+w5v = L(os.path.join(CLEAN, 'warm5k', 'verify.json'))
+if w5v:
+    w5rc = L(os.path.join(CLEAN, 'warm5k', 'recon_clean.json'))
+    D['rl']['warm5k_base'] = {
+        'precision': w5v['verbalizer']['assertion_precision'],
+        'recall': w5v['verbalizer']['claim_recall'],
+        'board_exact': w5v['verbalizer']['board_exact_rate'],
+        'rt_fve': w5rc['av_caption']['fve'] if w5rc else None,
+    }
 
 
 gate = L(os.path.join(EXP, 'results', 'run2000', 'gate_move_eval.json'))
@@ -160,10 +182,34 @@ if gate:
     gate['legal_rate'] = L(os.path.join(EXP, 'sft', 'sft_data_v2', 'manifest.json'))
     gate['legal_rate'] = (gate['legal_rate'] or {}).get('greedy_move_legal_rate', 0.9984)
 D['gate'] = gate
-D['v2'] = {'treat': L(os.path.join(RC, 'q_v2_treat', 'verify.json')), 'ctrl': L(os.path.join(RC, 'q_v2_ctrl', 'verify.json')),
-           'l7': L(os.path.join(RC, 'q_v2_treat_l7', 'verify.json'))}
+D['v2'] = {'treat': L(os.path.join(CLEAN, 'clean_q_v2_treat', 'verify.json')) or L(os.path.join(RC, 'q_v2_treat', 'verify.json')),
+           'ctrl': L(os.path.join(CLEAN, 'clean_q_v2_ctrl', 'verify.json')) or L(os.path.join(RC, 'q_v2_ctrl', 'verify.json')),
+           'l7': L(os.path.join(CLEAN, 'clean_q_v2_treat_l7', 'verify.json')) or L(os.path.join(RC, 'q_v2_treat_l7', 'verify.json'))}
 D['recon_v2'] = L(os.path.join(RC, 'ar_v2', 'recon_metrics.json'))
 D['v2_manifest'] = L(os.path.join(EXP, 'sft', 'sft_data_v2', 'manifest.json'))
+D['stats'] = stats_all
+D['scale'] = {}
+for sz, run in [('0.5B', 'clean50k'), ('1.5B', 'clean50k_1p5b'), ('3B', 'clean50k_3b')]:
+    vg = L(os.path.join(CLEAN, run, 'verify_v2metrics.json')) or L(os.path.join(CLEAN, run, 'verify.json'))
+    rc = L(os.path.join(CLEAN, run, 'recon_clean.json')) or L(os.path.join(CLEAN, run, 'recon_occ.json'))
+    if vg:
+        vv = vg['verbalizer']
+        D['scale'][sz] = {'precision': vv['assertion_precision'], 'recall': vv['claim_recall'],
+                          'board_exact': vv['board_exact_rate'], 'material': vv['material_accuracy'],
+                          'fve': rc['av_caption']['fve'] if rc else None}
+D['dial_l3'] = L(os.path.join(CLEAN, 'clean50k_l3', 'verify.json'))
+D['distill'] = {
+    'probe': L(os.path.join(CLEAN, 'clean_distill', 'verify.json')),
+    'truth': L(os.path.join(CLEAN, 'clean_gt24', 'verify.json')),
+}
+D['improved'] = {
+    'ar': L(os.path.join(CLEAN, 'ar_improved', 'recon_metrics.json')),
+    'period': L(os.path.join(CLEAN, 'ar_improved', 'period_check.json')),
+    'av': L(os.path.join(CLEAN, 'nla_improved', 'verify.json')),
+    'av_recon': L(os.path.join(CLEAN, 'nla_improved', 'recon_clean.json')),
+    'av_rerank8': L(os.path.join(CLEAN, 'nla_improved', 'verify_rerank8.json')),
+    'base_rerank8': L(os.path.join(CLEAN, 'clean50k', 'verify_rerank8.json')),
+}
 
 def clean(o):   # JSON has no NaN
     if isinstance(o, dict): return {k: clean(x) for k, x in o.items()}

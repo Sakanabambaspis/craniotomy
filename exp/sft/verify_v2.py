@@ -84,11 +84,12 @@ def main():
     model.load(args.ckpt)
     model.eval()
 
-    T = np.load('sft_data/test_eval.npz')
+    T = np.load(f'{args.data}/test_eval.npz')
     rng = np.random.default_rng(args.seed)
     sel = rng.choice(len(T['acts']), size=min(args.n, len(T['acts'])), replace=False)
     labels = np.asarray(T['labels'][sel]).astype(np.int64)
     acts = T['acts'][sel].astype(np.float32)
+    print(f'verify_v2 data={args.data} acts mean_abs={np.abs(acts).mean():.4f}', flush=True)
     LM = np.load(f'{args.data}/labels_move_test.npz')
     CP = np.load(f'{args.data}/labels_eval_test.npy')[sel]
     truth_san, legal, human = LM['san'][sel], LM['legal'][sel], LM['human'][sel]

@@ -12,8 +12,8 @@ import numpy as np
 from caption_lib import board_to_caption
 
 RUN = '../results/run2000'
-OUT = 'sft_data'
-LAYER = 5
+LAYER = int(os.environ.get('CAP_LAYER', '5'))
+OUT = 'sft_data' if LAYER == 5 else f'sft_data_l{LAYER}'
 os.makedirs(OUT, exist_ok=True)
 
 Y = np.load(f'{RUN}/Y.npy')

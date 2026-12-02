@@ -40,6 +40,10 @@ def main():
                     help='answer every question with the board caption (matched control)')
     ap.add_argument('--grad_ckpt', action='store_true',
                     help='gradient checkpointing (needed to fit 3B/7B in 24 GB)')
+    ap.add_argument('--proj', choices=['linear', 'mlp'], default='linear')
+    ap.add_argument('--full_ft', action='store_true', help='full LM fine-tuning instead of LoRA')
+    ap.add_argument('--max_rows', type=int, default=0,
+                    help='if > 0, deterministically subset the first/random max_rows training examples')
     args = ap.parse_args()
     torch.manual_seed(args.seed)
     os.makedirs(args.out, exist_ok=True)
@@ -74,10 +78,17 @@ def main():
                 acts[s_] = acts[s_][ix_]
             caps[s_] = [caps[s_][j] for j in ix_]
             print(f'{s_}: using {len(ix_):,} rows named by {s_}_rows.npy', flush=True)
+    if args.max_rows > 0 and args.max_rows < len(caps['train']):
+        sub_rng = np.random.default_rng(args.seed)
+        sub_ix = np.sort(sub_rng.choice(len(caps['train']), size=args.max_rows, replace=False))
+        acts['train'] = acts['train'][sub_ix]
+        caps['train'] = [caps['train'][j] for j in sub_ix]
+        print(f'train: subsetted to {len(sub_ix):,} rows via --max_rows', flush=True)
 
     model = Verbalizer(model_name=args.model, K=args.K, lora_r=args.lora_r,
                        tiny=args.tiny, dtype=dtype,
-                       grad_ckpt=args.grad_ckpt, n_queries=args.n_queries).to(dev)
+                       grad_ckpt=args.grad_ckpt, n_queries=args.n_queries,
+                       proj=args.proj, full_ft=args.full_ft).to(dev)
     model.set_norm(ns['mean'], ns['std'])
     tok = model.tokenizer
     print(f'd_model={model.d_model} vocab={tok.vocab_size} K={model.K}', flush=True)
@@ -119,8 +130,11 @@ def main():
             texts.append(c[key])
         return texts, torch.tensor(qs, dtype=torch.long, device=dev)
 
-    params = [{'params': model.P.parameters(), 'lr': args.lr_p},
-              {'params': (model.lm.parameters() if args.tiny else
+    p_params = list(model.P.parameters()) + (list(model.P_norm.parameters()) if model.P_norm is not None else [])
+    if model.n_queries:
+        p_params += list(model.Q.parameters())
+    params = [{'params': p_params, 'lr': args.lr_p},
+              {'params': (model.lm.parameters() if (args.tiny or args.full_ft) else
                           [p for p in model.lm.parameters() if p.requires_grad]),
                'lr': args.lr_lm}]
     opt = torch.optim.AdamW(params, weight_decay=0.01)

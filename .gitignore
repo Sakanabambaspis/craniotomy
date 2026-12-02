@@ -21,5 +21,10 @@ exp/report/slides/package-lock.json
 exp/report/slides/package.json
 exp/results/run2000/labels_*.npy
 exp/results/run2000/labels_*.npz
-exp/sft/sft_data_v2/
+exp/sft/sft_data_*/
+exp/sft/runs/*/claims*.jsonl
+exp/report/slides/rendered/
+exp/tools/
+**/best*/
+**/final/
 exp/data/

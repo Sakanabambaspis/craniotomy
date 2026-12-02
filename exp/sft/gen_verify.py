@@ -40,35 +40,63 @@ def main():
     ap.add_argument('--tiny', action='store_true')
     ap.add_argument('--model', default=QWEN, help='base LM of the checkpoint')
     ap.add_argument('--seed', type=int, default=0)
+    ap.add_argument('--probe_layer', type=int, default=5)
+    ap.add_argument('--save_claims', default='', help='optional JSONL path for per-position claims')
+    ap.add_argument('--rerank_n', type=int, default=1, help='Best-of-N round-trip reranking via reconstructor')
+    ap.add_argument('--recon_ckpt', default='', help='reconstructor checkpoint for reranking')
+    ap.add_argument('--recon_model', default=QWEN, help='base LM of the reconstructor')
     args = ap.parse_args()
     torch.manual_seed(args.seed)
     dev = 'cuda' if torch.cuda.is_available() else 'cpu'
 
     fp16 = dev == 'cuda' and torch.cuda.get_device_capability()[0] < 8
     dtype = torch.float32 if dev == 'cpu' else (torch.float16 if fp16 else torch.bfloat16)
-    model = Verbalizer(model_name=args.model, K=args.K, tiny=args.tiny,
-                       dtype=dtype).to(dev)
+    ck_meta = torch.load(f'{args.ckpt}/verbalizer_P.pt', map_location='cpu', weights_only=False)
+    model = Verbalizer(model_name=args.model, K=ck_meta.get('K', args.K),
+                       proj=ck_meta.get('proj', 'linear'), full_ft=ck_meta.get('full_ft', False),
+                       tiny=args.tiny, dtype=dtype).to(dev)
     model.load(args.ckpt)
     model.eval()
+
+    rec = rec_tok = norm_mean = norm_std = None
+    if args.rerank_n > 1:
+        assert args.recon_ckpt, '--recon_ckpt is required when --rerank_n > 1'
+        from recon import Reconstructor
+        rec = Reconstructor(model_name=args.recon_model, dtype=dtype, tiny=args.tiny).to(dev)
+        rec.load(args.recon_ckpt)
+        rec.eval()
+        rec_tok = rec.tokenizer
+        rec_tok.padding_side = 'right'
+        ns = np.load(f'{args.data}/norm_stats.npz')
+        norm_mean = torch.from_numpy(ns['mean'].astype(np.float32)).to(dev)
+        norm_std = torch.from_numpy(ns['std'].astype(np.float32)).to(dev)
 
     T = np.load(f'{args.data}/test_eval.npz')
     rng = np.random.default_rng(args.seed)
     sel = rng.choice(len(T['acts']), size=min(args.n, len(T['acts'])), replace=False)
     acts = T['acts'][sel].astype(np.float16)
     labels = T['labels'][sel]
+    games = np.asarray(T['game'][sel]).astype(int) if 'game' in T else np.zeros(len(sel), dtype=int)
     move_num = np.asarray(T['move_num'][sel]).astype(int)
     bin_of = np.array([next(k for k, (lo, hi) in enumerate(MOVE_BINS) if lo <= m_ < hi)
                        for m_ in move_num])
 
     # frozen probe + tau (replicates analyze.py exactly; Xm from train acts)
-    p = torch.load(f'{RUN}/probe_L5.pt', map_location='cpu', weights_only=False)
-    # always the same centring, whatever subset dataset this arm trained on
-    Xm = torch.from_numpy(np.load(f'{CANON}/acts_train.npy').astype(np.float32)).mean(0)
+    p = torch.load(f'{RUN}/probe_L{args.probe_layer}.pt', map_location='cpu', weights_only=False)
+    # always the same centring for L5; layer-specific train acts otherwise
+    xm_dir = CANON if args.probe_layer == 5 else args.data
+    Xm = torch.from_numpy(np.load(f'{xm_dir}/acts_train.npy').astype(np.float32)).mean(0)
     W, ym = p['W'].to(dev), p['ym'].to(dev)
     Xm = Xm.to(dev)
     met = json.load(open(f'{RUN}/metrics.json'))
     tau_piece = met['calibration']['piece']['tau_0.99']
     tau_empty = met['calibration']['empty']['tau_0.99']
+
+    rel_W = None
+    rel_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'repo', 'linear_probes',
+                            'saved_probes', 'tf_lens_lichess_8layers_ckpt_no_optimizer_chess_piece_probe_layer_5.pth')
+    if args.probe_layer == 5 and not args.tiny and os.path.exists(rel_path):
+        rel_W = torch.load(rel_path, map_location='cpu', weights_only=False)['linear_probe'].squeeze(0).to(dev)
 
     def new_stats():
         return dict(n=0, parsed=0, claims=0, correct_claims=0, truth_squares=0,
@@ -76,6 +104,9 @@ def main():
                     strat=dict(claim_probe_right=0, claim_probe_right_wrong=0,
                                claim_probe_wrong_right=0,  # probe wrong, caption right
                                both_wrong_same=0, both_wrong_diff=0),
+                    rel_strat=dict(claim_probe_right=0, claim_probe_right_wrong=0,
+                                   claim_probe_wrong_right=0,
+                                   both_wrong_same=0, both_wrong_diff=0),
                     conf_accepted_claims=0, conf_accepted_correct=0,
                     near_miss=dict(displaced=0, invented=0, disp_dist=[]),
                     by_move=[dict(claims=0, correct=0, truth=0, covered=0, boards=0, parsed=0, n=0)
@@ -84,6 +115,7 @@ def main():
     stats = new_stats()
     # reference line, no training: caption written from the probe's own reading
     stats_probe = new_stats()
+    stats_rel = new_stats()
     # second reference line, no training: always output the starting position
     stats_const = new_stats()
 
@@ -130,6 +162,18 @@ def main():
                 st['strat']['both_wrong_same'] += 1   # inherited: caption == probe's wrong reading
             else:
                 st['strat']['both_wrong_diff'] += 1
+            if rel_ppred is not None:
+                rright = int(rel_ppred[j, sq]) == (truth.get(sq, -999) if sq in truth else BLANK)
+                rraw = int(rel_ppred[j, sq]) == cl
+                if rright:
+                    st['rel_strat']['claim_probe_right'] += 1
+                    st['rel_strat']['claim_probe_right_wrong'] += int(not hit)
+                elif hit:
+                    st['rel_strat']['claim_probe_wrong_right'] += 1
+                elif rraw:
+                    st['rel_strat']['both_wrong_same'] += 1
+                else:
+                    st['rel_strat']['both_wrong_diff'] += 1
             tau = tau_piece if cl != BLANK else tau_empty
             if conf[j, sq].item() >= tau:
                 st['conf_accepted_claims'] += 1
@@ -157,6 +201,7 @@ def main():
             'conf_verified_claims': st['conf_accepted_claims'],
             'conf_verified_precision': st['conf_accepted_correct'] / max(st['conf_accepted_claims'], 1),
             'stratification': st['strat'],
+            'released_stratification': st['rel_strat'] if rel_W is not None else None,
             'near_miss': {
                 'displaced_share': nm['displaced'] / max(wrong, 1),
                 'invented_share': nm['invented'] / max(wrong, 1),
@@ -169,26 +214,73 @@ def main():
         }
 
     examples = []
+    claims_fh = None
+    if args.save_claims:
+        os.makedirs(os.path.dirname(os.path.abspath(args.save_claims)), exist_ok=True)
+        claims_fh = open(args.save_claims, 'w')
+
+    def generate_best_of_n(x_batch):
+        if args.rerank_n <= 1:
+            return model.generate(x_batch)
+        B = len(x_batch)
+        N = args.rerank_n
+        xr = x_batch.repeat_interleave(N, 0)
+        cands = list(model.generate(xr, do_sample=True, temperature=0.7))
+        clipped = [first_caption(t) for t in cands]
+        enc = rec_tok(clipped, return_tensors='pt', padding=True, truncation=True,
+                      max_length=256 if args.tiny else 160)
+        with torch.autocast(dev, dtype=dtype, enabled=dev == 'cuda'):
+            z_hat = rec(enc['input_ids'].to(dev), enc['attention_mask'].to(dev))
+        z_true = (xr - norm_mean) / norm_std
+        mse = ((z_hat - z_true) ** 2).mean(1).view(B, N)
+        # prefer parseable candidates if any exist in the group
+        parsed_mask = torch.tensor([caption_to_claims(t)[1] is not None for t in clipped], device=dev).view(B, N)
+        mse = mse + (~parsed_mask).float() * 1e6
+        best_idx = mse.argmin(1).tolist()
+        return [cands[i * N + b] for i, b in enumerate(best_idx)]
+
     with torch.inference_mode():
         for i in range(0, len(sel), args.bs):
             rows = list(range(i, min(i + args.bs, len(sel))))
             x = torch.from_numpy(acts[rows].astype(np.float32)).to(dev)
-            texts = model.generate(x)
+            texts = generate_best_of_n(x)
             # probe predictions/confidence on the same batch (raw activations)
             lg = torch.einsum('nd,dsk->nsk', x - Xm, W) + ym
             probs = torch.softmax(lg, -1)
             conf, ppred = probs.max(-1)
+            rel_ppred = (torch.einsum('nd,dsrc->nsrc', x, rel_W).argmax(-1).reshape(-1, 64)
+                         if rel_W is not None else None)
             for j, r in enumerate(rows):
                 text = texts[j]
                 claims, mat, board_ok = score(stats, text, j, r)
+                if claims_fh is not None:
+                    truth_dict = {str(k): int(c) for k, c in enumerate(labels[r]) if c != BLANK}
+                    rec_row = {
+                        'pos_idx': int(sel[r]),
+                        'game': int(games[r]),
+                        'move_num': int(move_num[r]),
+                        'phase_bin': int(bin_of[r]),
+                        'parsed': claims is not None,
+                        'exact': bool(board_ok),
+                        'mat_ok': bool(mat == material_of(labels[r])) if claims is not None else False,
+                        'claims': {str(k): int(v) for k, v in claims.items()} if claims is not None else {},
+                        'truth': truth_dict,
+                        'probe_pred': ppred[j].cpu().tolist(),
+                        'released_pred': rel_ppred[j].cpu().tolist() if rel_ppred is not None else None,
+                    }
+                    claims_fh.write(json.dumps(rec_row) + '\n')
                 if claims is None and len(examples) < 12:
                     examples.append({'kind': 'unparseable', 'text': text[:900]})
                 score(stats_probe, board_to_caption(ppred[j].cpu().numpy()), j, r)
+                if rel_ppred is not None:
+                    score(stats_rel, board_to_caption(rel_ppred[j].cpu().numpy()), j, r)
                 score(stats_const, board_to_caption(START), j, r)
                 if claims is not None and len(examples) < 12:
                     examples.append({'kind': 'exact' if board_ok else 'inexact',
                                      'text': text[:900],
                                      'truth': board_to_caption(labels[r])[:900]})
+    if claims_fh is not None:
+        claims_fh.close()
 
     sv, sc = summary(stats), summary(stats_const)
     with_claims = [b for b in sv['by_move'] if b['n_positions'] > 0]
@@ -196,9 +288,10 @@ def main():
     # how many piece claims happen to fall in it
     sv['balanced_precision'] = float(np.mean([b['precision'] for b in with_claims]))
     sc_balanced = float(np.mean([b['precision'] for b in sc['by_move'] if b['n_positions'] > 0]))
-    m = {'n_positions': stats['n'], 'model': args.model,
+    m = {'n_positions': stats['n'], 'model': args.model, 'probe_layer': args.probe_layer,
          'verbalizer': sv,
          'probe_caption_reference': summary(stats_probe),
+         'released_probe_reference': summary(stats_rel) if rel_W is not None else None,
          'constant_start_reference': sc,
          'lift_over_constant': [v['precision'] - c['precision']
                                 for v, c in zip(sv['by_move'], sc['by_move'])],

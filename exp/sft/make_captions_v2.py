@@ -66,7 +66,16 @@ def main():
             a = np.array(X[LAYER, rows_s]).astype(np.float16)
         np.save(f'{OUT}/acts_{s}.npy', a[uses[s]] if LAYER == 5 else a)
     import shutil
-    shutil.copy(f'{HERE}/sft_data/norm_stats.npz', f'{OUT}/norm_stats.npz')
+    if LAYER == 5:
+        shutil.copy(f'{HERE}/sft_data/norm_stats.npz', f'{OUT}/norm_stats.npz')
+        shutil.copy(f'{HERE}/sft_data/test_eval.npz', f'{OUT}/test_eval.npz')
+    else:
+        tr_all = np.array(X[LAYER, np.flatnonzero(M['split'] == 'train')]).astype(np.float32)
+        np.savez(f'{OUT}/norm_stats.npz', mean=tr_all.mean(0), std=tr_all.std(0) + 1e-6)
+        te_rows = np.flatnonzero(M['split'] == 'test')
+        np.savez(f'{OUT}/test_eval.npz', acts=np.array(X[LAYER, te_rows]).astype(np.float16),
+                 labels=Y[te_rows], game=M['game_id'][te_rows],
+                 move_num=M['move_num'][te_rows], material=M['material'][te_rows])
     v1 = {s: [json.loads(l)['caption'] for l in open(f'{HERE}/sft_data/captions_{s}.jsonl')]
           for s in ['train', 'val', 'test']}
     for s in ['train', 'val', 'test']:

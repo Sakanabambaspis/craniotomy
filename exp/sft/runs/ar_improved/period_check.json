@@ -1,0 +1,7 @@
+{
+  "n": 16,
+  "note": "truth captions through ar_improved/best (mean pool + MLP), 16 test rows",
+  "with_period": 0.741,
+  "period_removed": 0.7395,
+  "caption_repeated_twice": 0.6142
+}

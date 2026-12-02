@@ -1,0 +1,23 @@
+{
+  "mode": "sft_continue",
+  "data": "sft_data",
+  "out": "runs/warm5k_sft_continue",
+  "ckpt": "runs/warm5k/best",
+  "recon": "runs/ar_sft/best",
+  "recon_model": "Qwen/Qwen2.5-0.5B-Instruct",
+  "model": "Qwen/Qwen2.5-0.5B-Instruct",
+  "tiny": false,
+  "bs": 4,
+  "group": 8,
+  "lr_p": 5e-05,
+  "lr_lm": 2e-05,
+  "max_steps": 800,
+  "beta_kl": 0.02,
+  "temperature": 1.0,
+  "format_penalty": 1.0,
+  "max_new_tokens": 140,
+  "eval_every": 100,
+  "n_eval": 512,
+  "seed": 0,
+  "no_std_norm": false
+}

@@ -1,0 +1,6 @@
+{
+  "mode": "grpo",
+  "init": "runs/clean50k/best",
+  "best_val_roundtrip_fve": 0.6294436324346027,
+  "steps": 800
+}

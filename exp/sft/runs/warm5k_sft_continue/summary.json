@@ -1,0 +1,6 @@
+{
+  "mode": "sft_continue",
+  "init": "runs/warm5k/best",
+  "best_val_roundtrip_fve": 0.13024047896740953,
+  "steps": 800
+}

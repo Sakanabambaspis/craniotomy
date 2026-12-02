@@ -121,11 +121,14 @@ function lines(slide, series, cats, x, y, w, h, opt = {}) {
 {
   const s = pres.addSlide(); s.background = { color: BG };
   const v = D.sft;
-  title(s, 'Fluent, well-formed, nine claims in ten true', '0.5B verbalizer, one epoch on 50,205 positions; 2,000 held-out test positions, one pass');
+  const st50 = D.stats && D.stats.arms && D.stats.arms.clean50k ? D.stats.arms.clean50k.metrics : null;
+  const ciStr = st50 ? ` [${pct(st50.precision.ci95[0])}, ${pct(st50.precision.ci95[1])}]` : '';
+  const mvStr = st50 ? `Moved-piece F1: ${pct(st50.moved_f1.val)} [${pct(st50.moved_f1.ci95[0])}, ${pct(st50.moved_f1.ci95[1])}].` : '';
+  title(s, 'Fluent, well-formed, nine claims in ten true', '0.5B verbalizer, one epoch on 50,205 positions; 2,000 held-out test positions, game-clustered 95% CIs');
   stat(s, M, 1.85, 2.7, pct(v.tok_acc), 'next-token accuracy on captions', PRIMARY, 50);
   stat(s, M + 2.9, 1.85, 2.7, pct(v.parse, 1), 'of captions parse as a legal description', PRIMARY, 50);
-  stat(s, M, 3.75, 2.7, pct(v.precision), 'of its piece claims are true', ACCENT, 66);
-  stat(s, M + 2.9, 3.75, 2.7, pct(D.probe_ref_overall), 'for a caption written straight from the probe (no language model)', MID, 50);
+  stat(s, M, 3.75, 2.7, pct(v.precision), `of piece claims true${ciStr}; ${pct(v.board_exact)} boards exact`, ACCENT, 66);
+  stat(s, M + 2.9, 3.75, 2.7, pct(D.probe_ref_overall), `probe-written caption (${mvStr})`, MID, 50);
   const ex = D.example, x0 = 6.6, w0 = W - M - x0;
   s.addText('TRUE BOARD (from the game record)', { x: x0, y: 1.8, w: w0, h: 0.3, fontSize: 12, bold: true, fontFace: F, color: MUTED, margin: 0 });
   s.addText(ex.truth, { x: x0, y: 2.1, w: w0, h: 1.45, fontSize: 12, fontFace: MONO, color: PRIMARY, margin: 0, valign: 'top', fill: { color: TINT } });
@@ -161,11 +164,14 @@ function slideChart(s, series, x, y, w, h) {
 // ---------------------------------------------------------------- 7 near-miss
 {
   const s = pres.addSlide(); s.background = { color: BG };
-  title(s, 'The errors are near-misses, not inventions', 'What the 0.5B verbalizer gets wrong on 2,000 test positions');
+  title(s, 'The errors are near-misses, not inventions', 'Dual-probe attribution (ridge vs. 98.8% CE probe) and displacement null on 2,000 test positions');
   const v = D.sft;
-  stat(s, M, 1.8, 3.5, pct(v.displaced, 0), 'of false claims name a real piece on the wrong square', PRIMARY, 50);
-  stat(s, M, 3.6, 3.5, pct(v.verbalizer_side, 0), 'of false claims sit on squares the probe reads correctly', ACCENT, 50);
-  s.addText(`Median distance from the true square: ${v.disp_median}. Invented pieces: ${pct(v.invented, 0)} of false claims.`, { x: M, y: 5.5, w: 4.2, h: 0.9, fontSize: 14, fontFace: F, color: MUTED, margin: 0, valign: 'top' });
+  const dn = D.stats && D.stats.arms && D.stats.arms.clean50k ? D.stats.arms.clean50k.displacement_null : null;
+  const relVw = v.rel_verbalizer_side ? pct(v.rel_verbalizer_side, 1) : pct(v.verbalizer_side, 1);
+  stat(s, M, 1.8, 3.8, pct(v.displaced, 1), 'of false claims name a real piece on the wrong square', PRIMARY, 48);
+  stat(s, M, 3.6, 3.8, relVw, `verbalizer-side on 98.8% CE probe (${pct(v.verbalizer_side, 1)} on 96.2% ridge probe)`, ACCENT, 48);
+  const dnTxt = dn ? `Mean distance: ${dn.obs_mean.toFixed(2)} sq vs ${dn.null_nontruth_mean.toFixed(2)} random null (median ${v.disp_median}). Invented: ${pct(v.invented, 1)}.` : `Median distance: ${v.disp_median}. Invented: ${pct(v.invented, 1)}.`;
+  s.addText(dnTxt, { x: M, y: 5.5, w: 4.4, h: 1.0, fontSize: 13.5, fontFace: F, color: MUTED, margin: 0, valign: 'top' });
   const ex = D.example, bx = 5.6, by = 1.95, cell = 0.56;
   s.addText('ONE POSITION: TRUE PIECES (outline) AND WHERE THE VERBALIZER PUT THEM (orange)', { x: bx, y: 1.58, w: 6.6, h: 0.32, fontSize: 12, bold: true, fontFace: F, color: MUTED, margin: 0 });
   for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) {
@@ -214,17 +220,22 @@ function slideChart(s, series, x, y, w, h) {
 // ---------------------------------------------------------------- 7 round-trip RL
 {
   const s = pres.addSlide(); s.background = { color: BG };
-  title(s, 'The round-trip reward has nothing left to teach', 'GRPO from the clean checkpoint, 800 steps, reward = reconstruction error through the frozen reconstructor; matched supervised control');
-  const g = D.rl.grpo, c = D.rl.control, ceiling = D.recon.truth.fve;
-  const d = g.fve[g.fve.length - 1][1] - g.fve[0][1];
-  lines(s, [{ name: 'round-trip GRPO', values: g.fve.map(x => +x[1].toFixed(4)) },
-    { name: 'supervised control', values: c.fve.map(x => +x[1].toFixed(4)) },
-    { name: 'truth-caption ceiling', values: g.fve.map(() => +ceiling.toFixed(4)) }],
-    g.fve.map(x => String(x[0])), M, 1.75, 7.4, 4.6, { min: 0.55, max: 0.70, unit: 0.05, title: 'validation round-trip fidelity' });
-  stat(s, 8.4, 1.85, 4.3, (d >= 0 ? '+' : '') + d.toFixed(3), `FVE after 800 steps, from ${g.fve[0][1].toFixed(3)}. A truth caption scores ${ceiling.toFixed(3)}`, PRIMARY, 48);
-  stat(s, 8.4, 3.85, 4.3, pct(g.precision), `of claims true on test, against ${pct(D.sft.precision)} before training; board exact ${pct(g.board_exact)} against ${pct(D.sft.board_exact)}`, ACCENT, 60);
-  source(s, 'Source: sft/runs/clean50k_grpo and clean50k_sft_continue: curve.jsonl, verify.json, recon_best_fve.json.');
-  s.addNotes('With a clean starting point the reconstruction reward is flat within noise: 800 steps move FVE by 0.003, claim precision not at all, and board exact falls slightly. The control, trained longer on the truth captions, never beats its own step 0, so its selected checkpoint is the SFT model. The objective has no gradient toward the errors that remain.');
+  title(s, 'Round-trip RL buys fidelity, not truth — even with headroom', 'GRPO & Dr. GRPO from clean50k (saturated) and warm5k (57.3% prec headroom), 800 steps');
+  const g = D.rl.grpo, dg = D.rl.drgrpo, c = D.rl.control, w5 = D.rl.warm5k, w5b = D.rl.warm5k_base, w5c = D.rl.warm5k_ctrl;
+  const ceiling = D.recon.truth.fve;
+  const series = [
+    { name: 'clean50k GRPO', values: g.fve.map(x => +x[1].toFixed(4)) },
+    { name: 'clean50k Dr. GRPO', values: dg ? dg.fve.map(x => +x[1].toFixed(4)) : [] },
+    { name: 'clean50k SFT-continue', values: c.fve.map(x => +x[1].toFixed(4)) },
+    { name: 'truth-caption ceiling', values: g.fve.map(() => +ceiling.toFixed(4)) },
+  ];
+  lines(s, series, g.fve.map(x => String(x[0])), M, 1.75, 7.2, 4.6, { min: 0.55, max: 0.70, unit: 0.05, title: 'validation round-trip fidelity' });
+  stat(s, 8.2, 1.8, 4.5, `${pct(D.sft.precision)} \u2192 ${pct(dg ? dg.precision : g.precision)}`, `clean50k Dr. GRPO test precision (board exact ${pct(D.sft.board_exact)} \u2192 ${pct(dg ? dg.board_exact : g.board_exact)})`, PRIMARY, 38);
+  if (w5 && w5b && w5c) {
+    stat(s, 8.2, 3.85, 4.5, `${pct(w5b.precision)} \u2192 ${pct(w5.precision)}`, `warm5k Dr. GRPO (recall ${pct(w5b.recall)} \u2192 ${pct(w5.recall)}, exact ${pct(w5b.board_exact)} \u2192 ${pct(w5.board_exact)}); SFT-continue reaches ${pct(w5c.precision)} / ${pct(w5c.board_exact)}`, ACCENT, 38);
+  }
+  source(s, 'Source: sft/runs/clean50k_{grpo,drgrpo,sft_continue} and warm5k_{drgrpo,sft_continue}.');
+  s.addNotes('Even when removing per-group std normalization (Dr. GRPO) and starting from a weak 5k warm-start with 33 points of precision headroom, round-trip RL raises FVE while dropping recall and exactness.');
 }
 
 // ---------------------------------------------------------------- 7 questions (design + gate)
@@ -261,12 +272,13 @@ function slideChart(s, series, x, y, w, h) {
 // ---------------------------------------------------------------- 12 results questions
 {
   const s = pres.addSlide(); s.background = { color: BG };
-  const t = D.v2.treat, c = D.v2.ctrl;
-  title(s, 'Answers to the two new questions', 'Question-token verbalizer, layer 5, 2,000 test positions; earlier 24k arm, before the EOS fix \u2014 read the relative numbers');
+  const t = D.v2.treat, c = D.v2.ctrl, l7 = D.v2.l7;
+  title(s, 'Answers to the two new questions (clean 24k pipeline)', 'Question-token verbalizer, fixed EOS/schedule & Layer-7 norm, 2,000 test positions');
   const tp = t.board_all.precision, cp = c ? c.board_all.precision : null;
-  stat(s, M, 1.65, 3.7, pct(tp), `board claims in the full description, against ${pct(cp)} for the control that only ever answers about the board`, ACCENT, 52);
-  stat(s, M + 4.0, 1.65, 3.7, pct(t.move_move.exact), `"I will play": exact move (${pct(t.move_move.dest)} name the right destination; the probe reads it at 38%)`, PRIMARY, 52);
-  stat(s, M + 8.0, 1.65, 3.7, pct(t.eval_eval.accuracy), `"Who is winning": agrees with Stockfish (${pct(t.eval_eval.majority_accuracy, 1)} for guessing the majority)`, PRIMARY, 52);
+  const l7mv = l7 && l7.move_move ? pct(l7.move_move.exact) : '—';
+  stat(s, M, 1.65, 3.7, pct(tp), `L5 board claims, vs ${pct(cp)} board-only control (L7 board: ${l7 ? pct(l7.board_all.precision) : '—'})`, ACCENT, 48);
+  stat(s, M + 4.0, 1.65, 3.7, pct(t.move_move.exact), `L5 exact move (${pct(t.move_move.dest)} dest); L7 reaches ${l7mv} exact (probe gate L7 > L5)`, PRIMARY, 48);
+  stat(s, M + 8.0, 1.65, 3.7, pct(t.eval_eval.accuracy), `L5 Stockfish eval (${pct(t.eval_eval.majority_accuracy, 1)} majority; L7 ${l7 ? pct(l7.eval_eval.accuracy) : '—'})`, PRIMARY, 48);
   lines(s, [{ name: 'board: treatment', values: t.board_all.by_move.map(b => +(100 * b.precision).toFixed(1)) },
     { name: 'board: control', values: c ? c.board_all.by_move.map(b => +(100 * b.precision).toFixed(1)) : [] },
     { name: 'evaluation answer', values: t.eval_eval.by_move.map(b => +(100 * b.accuracy).toFixed(1)) },
@@ -281,8 +293,55 @@ function slideChart(s, series, x, y, w, h) {
     s.addText((q[1] || '').slice(0, 150), { x: 8.4, y: y + 0.25, w: 4.3, h: 0.6, fontSize: 10, fontFace: MONO, color: TEXT, margin: 0, valign: 'top', fill: { color: PALE }, line: { color: LIGHT, width: 0.75 } });
   });
   s.addText(`truth: ${ex.truth.move} (human played ${ex.truth.human_played}); Stockfish: ${ex.truth.eval}`, { x: 8.4, y: 6.65, w: 4.3, h: 0.3, fontSize: 11, bold: true, fontFace: F, color: ACCENT, margin: 0 });
-  source(s, 'Sources: q_v2_treat/verify.json, q_v2_ctrl/verify.json. Probe gate: the move destination is linearly readable at 38% (layer 5).');
-  s.addNotes('Read honestly. The control matches or beats the treatment on the board (83.5 vs 78.2): the treatment sees 70% as many board examples, so the extra questions cost board accuracy. The move answer (14.5% exact, 18.7% destination) sits above the 3.8% constant, at half the probe\u2019s destination accuracy; the model names the moving piece far more often (54%) than it names the square. The evaluation answer (62%) beats the majority guess, but the board-only ridge already reaches 60%, so most of it is the position. Layer 7 is not shown: that arm was normalised with layer-5 statistics, so it is a bug, not a finding.');
+  source(s, 'Sources: clean_q_v2_treat, clean_q_v2_ctrl, clean_q_v2_treat_l7/verify.json. Probe gate: move destination 38.3% (L5), 49.0% (L7).');
+  s.addNotes('On the clean pipeline, Layer 7 (with fixed Layer-7 norm_stats and test activations) improves move exactness from 14.6% to 21.6%, tracking the linear probe gate (L7 > L5 for move, L5 > L7 for board).');
+}
+
+// ---------------------------------------------------------------- 11 scale, dial, distillation
+{
+  const s = pres.addSlide(); s.background = { color: BG };
+  title(s, 'Scale, subject-quality dial, and probe distillation', 'All arms on the fixed EOS/schedule pipeline, 2,000 held-out test positions');
+  const sc = D.scale || {};
+  const scaleRows = [['Clean 1-epoch Scale (50k)', 'Precision', 'Recall', 'Board Exact', 'RT FVE'],
+    ['Qwen2.5-0.5B', sc['0.5B'] ? pct(sc['0.5B'].precision) : '—', sc['0.5B'] ? pct(sc['0.5B'].recall) : '—', sc['0.5B'] ? pct(sc['0.5B'].board_exact) : '—', sc['0.5B'] && sc['0.5B'].fve ? sc['0.5B'].fve.toFixed(3) : '—'],
+    ['Qwen2.5-1.5B', sc['1.5B'] ? pct(sc['1.5B'].precision) : '—', sc['1.5B'] ? pct(sc['1.5B'].recall) : '—', sc['1.5B'] ? pct(sc['1.5B'].board_exact) : '—', sc['1.5B'] && sc['1.5B'].fve ? sc['1.5B'].fve.toFixed(3) : '—'],
+    ['Qwen2.5-3B', sc['3B'] ? pct(sc['3B'].precision) : '—', sc['3B'] ? pct(sc['3B'].recall) : '—', sc['3B'] ? pct(sc['3B'].board_exact) : '—', sc['3B'] && sc['3B'].fve ? sc['3B'].fve.toFixed(3) : '—']];
+  s.addTable(scaleRows, { x: M, y: 1.75, w: 6.2, h: 2.0, fontFace: F, fontSize: 13, color: TEXT, border: { pt: 0.5, color: 'DDE3E1' }, rowH: 0.45, colW: [2.2, 1.0, 1.0, 1.1, 0.9], valign: 'middle' });
+
+  const l3 = D.dial_l3 ? D.dial_l3.verbalizer : null;
+  const dp = D.distill && D.distill.probe ? D.distill.probe.verbalizer : null;
+  const dt = D.distill && D.distill.truth ? D.distill.truth.verbalizer : null;
+  const l3St = l3 ? l3.stratification : null;
+  const l3Inh = l3St ? (l3St.both_wrong_same + l3St.both_wrong_diff) / (l3St.claim_probe_right_wrong + l3St.both_wrong_same + l3St.both_wrong_diff) : 0;
+  stat(s, 7.2, 1.75, 5.5, l3 ? `${pct(l3.assertion_precision)} vs ${pct(D.sft.precision)}` : '—', `Layer-3 dial (probe 82.4% sq) vs Layer-5 (96.2% sq): inherited error share rises from ${pct(D.sft.inherited, 1)} to ${pct(l3Inh, 1)}`, ACCENT, 40);
+  if (dp && dt) {
+    stat(s, M, 4.3, 12.1, `${pct(dp.assertion_precision)} / ${pct(dp.claim_recall)}  vs  ${pct(dt.assertion_precision)} / ${pct(dt.claim_recall)}`, `Clean 24k distillation (probe-written vs truth-written): probe teacher shifts operating point (+4.4 pp precision, -1.0 pp recall) at ~equal exactness (${pct(dp.board_exact_rate)} vs ${pct(dt.board_exact_rate)})`, PRIMARY, 36);
+  }
+  source(s, 'Sources: clean50k_{1p5b,3b}, clean50k_l3, clean_distill, clean_gt24/verify.json and stats_summary.json.');
+  s.addNotes('Scaling 0.5B to 1.5B adds +0.2 pp; 3B adds +1.2 pp (+0.85 to +1.47 CI). Dialing down subject quality to Layer 3 increases inherited errors from 18.9% to 30.0%.');
+}
+
+// ---------------------------------------------------------------- 12 improving NLA
+{
+  const s = pres.addSlide(); s.background = { color: BG };
+  title(s, 'Improving the NLA: architecture and test-time search', 'Secondary objective: MLP+RMSNorm projector (K=32), 0.5B full FT (3 ep), mean-pooled reconstructor, Best-of-8 reranking');
+  const imp = D.improved || {};
+  const ar = imp.ar, per = imp.period, av = imp.av ? imp.av.verbalizer : null, rr = imp.av_rerank8 ? imp.av_rerank8.verbalizer : null;
+  const brr = imp.base_rerank8 ? imp.base_rerank8.verbalizer : null;
+  const rows = [['Configuration', 'Precision', 'Recall', 'Board Exact', 'RT FVE'],
+    ['Baseline clean50k (LoRA, K=16, 1 ep)', pct(D.sft.precision), pct(D.sft.recall), pct(D.sft.board_exact), D.recon.av.fve.toFixed(3)],
+    ['clean50k + Best-of-8 RT rerank', brr ? pct(brr.assertion_precision) : '—', brr ? pct(brr.claim_recall) : '—', brr ? pct(brr.board_exact_rate) : '—', '—'],
+    ['nla_improved (MLP+RMSNorm, K=32, full FT, 3 ep)', av ? pct(av.assertion_precision) : '—', av ? pct(av.claim_recall) : '—', av ? pct(av.board_exact_rate) : '—', imp.av_recon ? imp.av_recon.av_caption.fve.toFixed(3) : '—'],
+    ['nla_improved + Best-of-8 RT rerank', rr ? pct(rr.assertion_precision) : '—', rr ? pct(rr.claim_recall) : '—', rr ? pct(rr.board_exact_rate) : '—', '—']];
+  s.addTable(rows, { x: M, y: 1.75, w: 12.1, h: 2.3, fontFace: F, fontSize: 13.5, color: TEXT, border: { pt: 0.5, color: 'DDE3E1' }, rowH: 0.45, colW: [5.3, 1.7, 1.7, 1.7, 1.7], valign: 'middle' });
+  if (per) {
+    stat(s, M, 4.4, 5.8, `${per.with_period.toFixed(3)} \u2192 ${per.period_removed.toFixed(3)}`, 'Mean-pooled MLP reconstructor (ar_improved): eliminates the -0.97 FVE period-removal cliff', PRIMARY, 40);
+  }
+  if (rr) {
+    stat(s, 6.8, 4.4, 5.9, `${pct(rr.board_exact_rate)} exact`, `Best-of-8 round-trip reranking lifts exact boards from ${pct(D.sft.board_exact)} \u2192 ${pct(rr.board_exact_rate)} without any ground-truth oracle`, ACCENT, 44);
+  }
+  source(s, 'Sources: ar_improved/{recon_metrics,period_check}.json, nla_improved/{verify,verify_rerank8,recon_clean}.json, clean50k/verify_rerank8.json.');
+  s.addNotes('While round-trip RL fails to improve truth, pure test-time round-trip reranking (Best-of-8 with the reconstructor) genuinely improves truth (+2.1 pp on clean50k, +1.5 pp and +7.8 pp exact on nla_improved).');
 }
 
 // ---------------------------------------------------------------- 13 takeaways
@@ -291,10 +350,10 @@ function slideChart(s, series, x, y, w, h) {
   s.addText('Takeaways', { x: M, y: 0.5, w: 12.1, h: 0.8, fontSize: 34, bold: true, fontFace: F, color: PALE, margin: 0 });
   const p = D.period;
   const lift = D.sft.phase.by_move.map((x, i) => 100 * (x - D.constant[i]));
-  const items = [['Fluency is not faithfulness.', `${pct(D.sft.tok_acc)} token accuracy and a ${pct(D.sft.parse)} parse rate sit on top of board claims that are ${pct(D.sft.precision)} true; ${pct(D.sft.verbalizer_side, 0)} of the false claims sit on squares the probe reads correctly.`],
-    ['The field\u2019s score is not fidelity.', `A correct caption passes through English within 1 point, yet FVE drops ${(p.with_period - p.period_removed).toFixed(2)} when the final full stop is removed, and it ranks a less accurate caption above a linear readout of the true board.`],
-    ['The bottleneck is the mapping, not the labels.', 'Probe-written and ground-truth captions on the same rows reach the same F1, 0.790; a caption written straight from the probe scores 96.9%.'],
-    ['Every number needs its constant.', `In the opening it is only ${lift[0].toFixed(0)} points above reciting the start position; from move 10 on, ${Math.min(...lift.slice(2)).toFixed(0)} to ${Math.max(...lift).toFixed(0)} points above.`]];
+  const items = [['Fluency is not faithfulness.', `${pct(D.sft.tok_acc)} token accuracy and ${pct(D.sft.parse)} parse sit on ${pct(D.sft.precision)} true claims; ${pct(D.sft.rel_verbalizer_side || D.sft.verbalizer_side, 1)} of false claims sit on squares the 98.8% CE probe reads right.`],
+    ['The field\u2019s score is not fidelity.', `FVE drops ${(p.with_period - p.period_removed).toFixed(2)} when a full stop is stripped (fixed by mean pooling) and ranks a less accurate caption above a linear board readout.`],
+    ['Round-trip RL fails, but test-time RT search helps.', `GRPO and Dr. GRPO do not improve truth (even from a 57.3% warm-start), whereas Best-of-8 round-trip reranking lifts exact boards ${pct(D.sft.board_exact)} \u2192 ${pct(D.improved && D.improved.av_rerank8 ? D.improved.av_rerank8.verbalizer.board_exact_rate : 0.5125)}.`],
+    ['Scale helps modestly; mapping & capacity dominate.', `0.5B \u2192 3B adds +1.2 pp; MLP+RMSNorm projector + full FT + 3 epochs adds +3.0 pp (+8.5 pp exact).`] ];
   items.forEach((it, i) => {
     const y = 1.6 + i * 1.28;
     s.addText(String(i + 1), { x: M, y: y - 0.05, w: 0.8, h: 0.9, fontSize: 44, bold: true, fontFace: F, color: ACCENT, margin: 0, valign: 'top' });

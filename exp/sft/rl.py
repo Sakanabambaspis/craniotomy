@@ -43,6 +43,8 @@ def main():
     ap.add_argument('--eval_every', type=int, default=50)
     ap.add_argument('--n_eval', type=int, default=256)
     ap.add_argument('--seed', type=int, default=0)
+    ap.add_argument('--no_std_norm', action='store_true',
+                    help='Dr. GRPO: center group rewards without dividing by per-group std')
     args = ap.parse_args()
     torch.manual_seed(args.seed)
     dev = 'cuda' if torch.cuda.is_available() else 'cpu'
@@ -61,12 +63,15 @@ def main():
     def znorm(split, idx):
         return torch.from_numpy((acts[split][idx] - mean) / std)
 
-    model = Verbalizer(model_name=args.model, dtype=dtype, tiny=args.tiny).to(dev)
+    ck_meta = torch.load(f'{args.ckpt}/verbalizer_P.pt', map_location='cpu', weights_only=False) if args.ckpt != 'base' else {}
+    model = Verbalizer(model_name=args.model, K=ck_meta.get('K', 16),
+                       proj=ck_meta.get('proj', 'linear'), full_ft=ck_meta.get('full_ft', False),
+                       dtype=dtype, tiny=args.tiny).to(dev)
     model.set_norm(mean, std)
     if args.ckpt != 'base':
         model.load(args.ckpt, is_trainable=True)
-        assert any(p.requires_grad for p in model.lm.parameters()), \
-            'no trainable adapter parameters: load() froze the LoRA weights'
+        assert any(p.requires_grad for p in model.trainable_parameters()), \
+            'no trainable parameters: load() froze the weights'
     tok = model.tokenizer
 
     def encode(texts):
@@ -122,17 +127,22 @@ def main():
             for i in range(0, len(ev_rows), 32):
                 texts += list(model.generate(ev_x[i:i + 32]))
         z = recon_z(texts)
-        n_cl = n_ok = n_pos = 0
+        n_cl = n_ok = n_truth = n_pos = n_parsed = 0
         for t, truth in zip(texts, ev_truth):
             claims, mat = caption_to_claims(t)
             n_pos += 1
-            if mat is None:
+            n_truth += len(truth)
+            if mat is None or len(claims) == 0:
+                n_cl += len(truth)   # unparsed positions count as wrong, not dropped
                 continue
+            n_parsed += 1
             for sq, cl in claims.items():
                 n_cl += 1
                 n_ok += int(truth.get(sq) == cl)
-        r = {'step': step, 'val_roundtrip_fve': fve(z, ev_z), 'val_claim_precision': n_ok / max(n_cl, 1),
-             'val_parse_rate': sum(caption_to_claims(t)[1] is not None for t in texts) / len(texts)}
+        r = {'step': step, 'val_roundtrip_fve': fve(z, ev_z),
+             'val_claim_precision': n_ok / max(n_cl, 1),
+             'val_claim_recall': n_ok / max(n_truth, 1),
+             'val_parse_rate': n_parsed / max(n_pos, 1)}
         (model.train() if training_mode else model.eval())
         return r
 
@@ -143,14 +153,18 @@ def main():
             import copy
             ref = copy.deepcopy(model)
         else:
-            ref = Verbalizer(model_name=args.model, dtype=dtype, tiny=args.tiny).to(dev)
+            ref = Verbalizer(model_name=args.model, K=ck_meta.get('K', 16),
+                             proj=ck_meta.get('proj', 'linear'), full_ft=ck_meta.get('full_ft', False),
+                             dtype=dtype, tiny=args.tiny).to(dev)
             ref.set_norm(mean, std)
             ref.load(args.ckpt)
         ref.eval()
         for p in ref.parameters():
             p.requires_grad_(False)
 
-    opt = torch.optim.AdamW([{'params': model.P.parameters(), 'lr': args.lr_p},
+    opt = torch.optim.AdamW([{'params': [p for p in model.P.parameters() if p.requires_grad] +
+                                        ([p for p in model.P_norm.parameters() if p.requires_grad] if model.P_norm is not None else []),
+                              'lr': args.lr_p},
                              {'params': [p for p in model.lm.parameters() if p.requires_grad],
                               'lr': args.lr_lm}], weight_decay=0.0)
     # eval mode throughout: no LoRA dropout, so sampled captions, their log-probs
@@ -219,7 +233,10 @@ def main():
             parsed = torch.tensor([caption_to_claims(t)[1] is not None for t in texts])
             reward = -mse - (~parsed).float() * args.format_penalty
             rg = reward.view(B, G)
-            adv = ((rg - rg.mean(1, keepdim=True)) / (rg.std(1, keepdim=True) + 1e-4)).view(-1).to(dev)
+            if args.no_std_norm:
+                adv = ((rg - rg.mean(1, keepdim=True)) / 0.05).view(-1).to(dev)
+            else:
+                adv = ((rg - rg.mean(1, keepdim=True)) / (rg.std(1, keepdim=True) + 1e-4)).view(-1).to(dev)
 
             ids, vmask = gids.to(dev), gmask.float().to(dev)
             with autocast():
