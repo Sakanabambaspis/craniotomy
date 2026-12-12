@@ -17,7 +17,7 @@ import torch.nn.functional as F
 
 from model import Verbalizer, QWEN
 from recon import Reconstructor, labels_from_captions, fve
-from caption_lib import caption_to_claims, BLANK
+from caption_lib import caption_to_claims, first_caption, BLANK
 
 
 def main():
@@ -45,6 +45,10 @@ def main():
     ap.add_argument('--seed', type=int, default=0)
     ap.add_argument('--no_std_norm', action='store_true',
                     help='Dr. GRPO: center group rewards without dividing by per-group std')
+    ap.add_argument('--joint_recon', action='store_true',
+                    help='joint/alternating NLA: update reconstructor on generated captions')
+    ap.add_argument('--lr_recon_head', type=float, default=2e-4)
+    ap.add_argument('--lr_recon_lm', type=float, default=2e-5)
     args = ap.parse_args()
     torch.manual_seed(args.seed)
     dev = 'cuda' if torch.cuda.is_available() else 'cpu'
@@ -93,21 +97,34 @@ def main():
     def autocast():
         return torch.autocast(dev, dtype=dtype, enabled=dev == 'cuda')
 
-    # frozen reconstructor = the reward
+    # reconstructor = the reward (frozen, or co-adapted when --joint_recon is set)
     rec = Reconstructor(model_name=args.recon_model, dtype=dtype, tiny=args.tiny).to(dev)
-    rec.load(args.recon)
+    rec.load(args.recon, is_trainable=args.joint_recon)
     rec.eval()
     rec_tok = rec.tokenizer
     rec_tok.padding_side = 'right'
+    rec_opt = None
+    rec_fixed = None
+    if args.joint_recon:
+        assert any(p.requires_grad for p in rec.trainable_parameters()), \
+            'no trainable parameters in reconstructor for --joint_recon'
+        rec_opt = torch.optim.AdamW([
+            {'params': [p for p in rec.head.parameters() if p.requires_grad], 'lr': args.lr_recon_head},
+            {'params': [p for p in rec.lm.parameters() if p.requires_grad], 'lr': args.lr_recon_lm},
+        ], weight_decay=0.01)
+        rec_fixed = Reconstructor(model_name=args.recon_model, dtype=dtype, tiny=args.tiny).to(dev)
+        rec_fixed.load(args.recon, is_trainable=False)
+        rec_fixed.eval()
 
-    def recon_z(texts, bs=64):
+    def recon_z(texts, bs=64, model_rec=None):
+        m = rec if model_rec is None else model_rec
         out = []
         with torch.inference_mode():
             for i in range(0, len(texts), bs):
                 enc = rec_tok(texts[i:i + bs], return_tensors='pt', padding=True, truncation=True,
                               max_length=256 if args.tiny else 160)
                 with autocast():
-                    out.append(rec(enc['input_ids'].to(dev), enc['attention_mask'].to(dev)).cpu())
+                    out.append(m(enc['input_ids'].to(dev), enc['attention_mask'].to(dev)).cpu())
         return torch.cat(out)
 
     # validation probe of the two quantities of interest: round-trip FVE and
@@ -143,6 +160,8 @@ def main():
              'val_claim_precision': n_ok / max(n_cl, 1),
              'val_claim_recall': n_ok / max(n_truth, 1),
              'val_parse_rate': n_parsed / max(n_pos, 1)}
+        if rec_fixed is not None:
+            r['val_fixed_fve'] = fve(recon_z(texts, model_rec=rec_fixed), ev_z)
         (model.train() if training_mode else model.eval())
         return r
 
@@ -186,6 +205,8 @@ def main():
         if r['val_roundtrip_fve'] > best_fve:
             best_fve = r['val_roundtrip_fve']
             model.save(f'{args.out}/best_fve')
+            if args.joint_recon:
+                rec.save(f'{args.out}/best_recon')
 
     r0 = evaluate(0)
     log(r0)
@@ -255,6 +276,21 @@ def main():
                     'reward_mean': reward.mean().item(), 'reward_std': rg.std(1).mean().item(),
                     'roundtrip_mse': mse.mean().item(), 'parse_rate': parsed.float().mean().item(),
                     'kl': (k3 * vmask).sum().item() / vmask.sum().item()}
+            if args.joint_recon:
+                rec.train()
+                clipped = [first_caption(t) for t in texts]
+                renc = rec_tok(clipped, return_tensors='pt', padding=True, truncation=True,
+                               max_length=256 if args.tiny else 160)
+                zt_rep = znorm('train', idx).repeat_interleave(G, 0).to(dev)
+                with autocast():
+                    zp_rep = rec(renc['input_ids'].to(dev), renc['attention_mask'].to(dev))
+                rloss = ((zp_rep - zt_rep) ** 2).mean()
+                rec_opt.zero_grad(set_to_none=True)
+                rloss.backward()
+                torch.nn.utils.clip_grad_norm_(rec.trainable_parameters(), 1.0)
+                rec_opt.step()
+                rec.eval()
+                rec_['recon_train_mse'] = rloss.item()
 
         if step % 10 == 0 or step == 1:
             rec_['elapsed'] = time.time() - t0

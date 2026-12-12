@@ -1,0 +1,22 @@
+{
+  "data": "sft_data",
+  "out": "runs/clean50k_7b",
+  "tiny": false,
+  "model": "Qwen/Qwen2.5-7B-Instruct",
+  "K": 16,
+  "lora_r": 32,
+  "bs": 8,
+  "accum": 1,
+  "lr_p": 0.001,
+  "lr_lm": 0.0001,
+  "max_steps": 6276,
+  "epochs": 1,
+  "eval_every": 1000,
+  "seed": 0,
+  "n_queries": 0,
+  "control": false,
+  "grad_ckpt": false,
+  "proj": "linear",
+  "full_ft": false,
+  "max_rows": 0
+}

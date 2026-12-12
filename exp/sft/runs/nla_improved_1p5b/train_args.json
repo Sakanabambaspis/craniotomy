@@ -1,0 +1,22 @@
+{
+  "data": "sft_data",
+  "out": "runs/nla_improved_1p5b",
+  "tiny": false,
+  "model": "Qwen/Qwen2.5-1.5B-Instruct",
+  "K": 32,
+  "lora_r": 32,
+  "bs": 8,
+  "accum": 4,
+  "lr_p": 0.001,
+  "lr_lm": 3e-05,
+  "max_steps": 18828,
+  "epochs": 3,
+  "eval_every": 2000,
+  "seed": 0,
+  "n_queries": 0,
+  "control": false,
+  "grad_ckpt": true,
+  "proj": "mlp",
+  "full_ft": true,
+  "max_rows": 0
+}

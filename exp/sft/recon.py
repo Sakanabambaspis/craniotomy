@@ -80,7 +80,7 @@ class Reconstructor(nn.Module):
         if not self.tiny:
             self.lm.save_pretrained(f'{out_dir}/adapters')
 
-    def load(self, out_dir):
+    def load(self, out_dir, is_trainable=False):
         ck = torch.load(f'{out_dir}/recon_head.pt', map_location='cpu', weights_only=False)
         self.pool = ck.get('pool', 'last')
         ht = ck.get('head_type', 'linear')
@@ -89,10 +89,13 @@ class Reconstructor(nn.Module):
             self.head_type = ht
             self.head = self._make_head(ht).to(dev)
         self.head.load_state_dict(ck['head'])
+        for p in self.head.parameters():
+            p.requires_grad_(is_trainable or not self.tiny)
         if not self.tiny:
             from peft import PeftModel
             base = self.lm.unload() if hasattr(self.lm, 'unload') else self.lm
-            self.lm = PeftModel.from_pretrained(base, f'{out_dir}/adapters')
+            self.lm = PeftModel.from_pretrained(base, f'{out_dir}/adapters',
+                                                is_trainable=is_trainable)
 
 
 def batches(n, bs, seed, epochs):

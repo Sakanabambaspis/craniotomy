@@ -1,0 +1,6 @@
+{
+  "mode": "grpo",
+  "init": "runs/warm5k/best",
+  "best_val_roundtrip_fve": 0.3300599982131338,
+  "steps": 800
+}
