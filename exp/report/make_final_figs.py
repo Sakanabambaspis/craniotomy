@@ -1,4 +1,4 @@
-"""Generate 3 unified, publication-grade figures for final_report.tex strictly from
+"""Generate 3 unified, publication-grade figures for final.tex strictly from
 exp/results/{run2000,run_randominit}/metrics.json, exp/report/slides/data.json,
 exp/sft/runs/stats_summary.json, and verify*.json / recon*.json files.
 """

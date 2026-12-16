@@ -8,7 +8,7 @@ Deep Pine (#1B3A34), Vermilion (#D94E1F), and Sage (#5C8D7B).
 from pathlib import Path
 import math
 
-OUT_DIR = Path("assets")
+OUT_DIR = Path(__file__).resolve().parent.parent.parent / "assets"
 OUT_DIR.mkdir(parents=True, exist_ok=True)
 
 THEMES = {
@@ -168,14 +168,14 @@ def make_hero(t: dict) -> str:
     ]
     board = draw_board(760, 42, 20, g127129, t, labels=False)
 
-    return f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 256" width="100%" role="img" aria-label="Craniotomy: Validating the Faithfulness of Natural Language Autoencoders under Known Ground Truth">
+    return f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 256" width="100%" role="img" aria-label="Craniotomy: Auditing Supervised Activation Verbalizers and Round-Trip Consistency in chess-GPT">
   <rect x="1" y="1" width="958" height="254" rx="14" fill="{t["bg"]}" stroke="{t["border"]}" stroke-width="1.2" />
   <rect x="44" y="40" width="38" height="3.5" rx="1.75" fill="{t["accent"]}" />
 
   <text x="92" y="45" font-family="{MONO}" font-size="10.5" font-weight="600" letter-spacing="1.6" fill="{t["sage"]}">AIST4010 / ESTR4140 · MECHANISTIC INTERPRETABILITY</text>
   <text x="44" y="108" font-family="{SERIF}" font-size="50" font-weight="700" letter-spacing="-0.8" fill="{t["ink"]}">Craniotomy</text>
-  <text x="44" y="144" font-family="{SANS}" font-size="16" fill="{t["muted"]}">Validating the faithfulness of Natural Language Autoencoders</text>
-  <text x="44" y="166" font-family="{SANS}" font-size="16" fill="{t["muted"]}">under known ground truth in chess-GPT.</text>
+  <text x="44" y="144" font-family="{SANS}" font-size="16" fill="{t["muted"]}">Auditing supervised activation verbalizers and round-trip</text>
+  <text x="44" y="166" font-family="{SANS}" font-size="16" fill="{t["muted"]}">consistency under exact chess ground truth in chess-GPT.</text>
 
   <line x1="44" y1="196" x2="590" y2="196" stroke="{t["border"]}" stroke-width="1" />
   <text x="44" y="220" font-family="{MONO}" font-size="11" fill="{t["muted"]}">YANG WENYU  <tspan fill="{t["accent"]}">·</tspan>  CHESS-GPT 25.7M  <tspan fill="{t["accent"]}">·</tspan>  QWEN2.5 0.5B–7B  <tspan fill="{t["accent"]}">·</tspan>  71,495 POSITIONS</text>
@@ -193,9 +193,9 @@ def make_hero(t: dict) -> str:
 def make_kpis(t: dict) -> str:
     cards = [
         ("95.2%", "CLAIM PRECISION", "0.5B + Bo8 · [94.8, 95.6]", t["accent"], t["accent"]),
-        ("51.2%", "EXACT FULL BOARD", "+70.0 pp late-game vs. start", t["ink"], t["sage"]),
+        ("51.2%", "EXACT FULL BOARD", "+7.8 pp Bo8 (vs. 60.9% probe)", t["ink"], t["sage"]),
         ("92.3%", "VERBALIZER-SIDE MISSES", "against 98.8% L5 CE probe", t["ink"], t["sage"]),
-        ("−0.966", "FVE PERIOD CLIFF", "fixed by masked mean pool", t["ink"], t["accent"]),
+        ("+7.8 pp", "TEST-TIME SELECTION", "80% of oracle · beats maj-8", t["ink"], t["accent"]),
     ]
     parts = []
     w, gap = 228, 16
@@ -211,7 +211,7 @@ def make_kpis(t: dict) -> str:
             f'letter-spacing="0.9" fill="{t["text"]}">{label}</text>'
             f'<text x="{x + 20}" y="105" font-family="{SANS}" font-size="11.5" fill="{t["muted"]}">{sub}</text>'
         )
-    return f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 124" width="100%" role="img" aria-label="Headline results: 95.2% claim precision, 51.2% exact board, 92.3% verbalizer-side errors, -0.966 FVE period cliff">
+    return f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 124" width="100%" role="img" aria-label="Headline results: 95.2% claim precision, 51.2% exact board, 92.3% verbalizer-side errors, +7.8 pp Best-of-8 test-time selection lift">
   {"  ".join(parts)}
 </svg>
 '''
@@ -258,7 +258,7 @@ def make_readout(t: dict) -> str:
   <text x="254" y="84" font-family="{MONO}" font-size="9.5" font-weight="700" letter-spacing="0.9" fill="{t["muted"]}">CONDITIONING</text>
   <text x="254" y="101" font-family="{SANS}" font-size="12.5" fill="{t["text"]}">Single Layer-5 vector (no PGN)</text>
 
-  <text x="254" y="130" font-family="{MONO}" font-size="9.5" font-weight="700" letter-spacing="0.9" fill="{t["muted"]}">0.5B NLA OUTPUT</text>
+  <text x="254" y="130" font-family="{MONO}" font-size="9.5" font-weight="700" letter-spacing="0.9" fill="{t["muted"]}">0.5B VERBALIZER OUTPUT</text>
   <text x="254" y="147" font-family="{SANS}" font-size="12.5" fill="{t["text"]}">10/11 pieces + material exact</text>
   <text x="254" y="165" font-family="{MONO}" font-size="12" font-weight="700" fill="{t["accent"]}">Nf1 → Ne2 (dist = 1)</text>
 

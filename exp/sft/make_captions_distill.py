@@ -15,7 +15,7 @@ import torch
 from caption_lib import board_to_caption
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-RUN = os.path.join(HERE, '..', 'results', 'run2000')
+RUN = os.environ.get('CRANIOTOMY_RUN', os.path.normpath(os.path.join(HERE, '..', 'results', 'run2000')))
 MODE = os.environ.get('MODE', 'probe')
 OUT = os.path.join(HERE, 'sft_data_distill' if MODE == 'probe' else 'sft_data_gt24')
 

@@ -134,9 +134,11 @@ class GPT(nn.Module):
         return self.lm_head(self.ln_f(x)), kvs
 
 if __name__ == '__main__':
-    import time
+    import os, sys, time
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    from paths import DATA_DIR
     torch.set_num_threads(12)
-    m = GPT.from_ckpt('data/ckpt8.pt')
+    m = GPT.from_ckpt(str(DATA_DIR / 'ckpt8.pt'))
     n = sum(p.numel() for p in m.parameters())
     print(f'params {n/1e6:.2f}M')
     for B, T in [(32, 80), (128, 80)]:

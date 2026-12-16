@@ -21,7 +21,7 @@ def batches(n, bs, seed, epochs):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--data', default='sft_data')
-    ap.add_argument('--out', default='runs/av_sft')
+    ap.add_argument('--out', default='runs/clean50k')
     ap.add_argument('--tiny', action='store_true', help='smoke test: tiny GPT2, char tokenizer')
     ap.add_argument('--model', default=QWEN)
     ap.add_argument('--K', type=int, default=16)

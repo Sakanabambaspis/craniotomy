@@ -1,5 +1,5 @@
 // Craniotomy presentation. Every number comes from data.json (written by collect.py).
-// Narrative and speaker notes aligned 1-to-1 with presentation-script.md and final_report.tex.
+// Narrative and speaker notes aligned 1-to-1 with presentation-script.md and final.tex.
 const pptxgen = require('pptxgenjs');
 const fs = require('fs');
 const D = JSON.parse(fs.readFileSync(__dirname + '/data.json', 'utf8'));
@@ -61,7 +61,7 @@ function lines(slide, series, cats, x, y, w, h, opt = {}) {
   s.addShape(pres.shapes.OVAL, { x: 9.0 + 5 * 0.45 + 0.09, y: 1.55 + 6 * 0.45 + 0.09, w: 0.27, h: 0.27, fill: { color: ACCENT } });
   s.addText("Do an NLA\u2019s explanations tell the truth?", { x: M, y: 1.65, w: 8.0, h: 1.85, fontSize: 40, bold: true, fontFace: F, color: PALE, margin: 0, valign: 'middle' });
   s.addText("Validating Natural Language Autoencoders under known ground truth on a chess-GPT", { x: M, y: 3.65, w: 8.0, h: 0.85, fontSize: 19, fontFace: F, color: LIGHT, margin: 0, valign: 'top' });
-  s.addText([{ text: 'YANG Wenyu (REDACTED_ID)', options: { breakLine: true } },
+  s.addText([{ text: 'YANG Wenyu', options: { breakLine: true } },
     { text: 'AIST4010 / ESTR4140 Foundation of Applied Deep Learning, Fall 2026', options: { breakLine: true } },
     { text: 'Project presentation, December 2026' }],
   { x: M, y: 5.4, w: 8.0, h: 1.2, fontSize: 14, fontFace: F, color: LIGHT, margin: 0 });
@@ -398,7 +398,7 @@ function slideChart(s, series, x, y, w, h) {
   s.addShape(pres.shapes.RECTANGLE, { x: M, y: 5.58, w: W - 2 * M, h: 1.05, fill: { color: '1C3029' }, line: { color: MID, width: 1 } });
   s.addText('Scope boundaries: frozen-reconstructor RL vs. joint co-training  \u00b7  bundled nla_improved upgrade  \u00b7  closed templated register  \u00b7  linear-probe scope (cannot certify fabrication)  \u00b7  White-to-move only & probable Lichess game overlap.',
     { x: M + 0.2, y: 5.64, w: W - 2 * M - 0.4, h: 0.92, fontSize: 13, fontFace: F, color: PALE, margin: 0, valign: 'middle' });
-  source(s, 'All metrics verified on 2,000 held-out test positions with 1,000-resample game-clustered 95% CIs (final_report.tex).');
+  source(s, 'All metrics verified on 2,000 held-out test positions with 1,000-resample game-clustered 95% CIs (final.tex).');
   s.addNotes("To conclude, properly trained 0.5B NLAs are largely faithful on structured state, reaching 95.2 percent precision, 91.5 percent moved-piece F1, and 51.2 percent exact boards, with 92.3 percent of errors on linearly decodable squares. Second, FVE is misaligned even on oracle text, though mean pooling fixes formatting fragility. Third, frozen-reconstructor RL fails where test-time Best-of-8 succeeds. Scope limits: frozen versus joint RL, bundled upgrades, templated register, linear-probe scope, and white-to-move Lichess overlap. Thank you.");
 }
 

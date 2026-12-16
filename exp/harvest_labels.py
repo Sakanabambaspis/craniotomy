@@ -11,9 +11,11 @@ import argparse, os, pickle, sys, time
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-RUN = os.path.join(HERE, 'results', 'run2000')
-REPO = os.path.join(HERE, '..', 'repo')
-STOCKFISH = os.path.join(HERE, 'tools', 'stockfish', 'stockfish', 'stockfish-ubuntu-x86-64-avx2')
+sys.path.insert(0, HERE)
+from paths import DATA_DIR, RESULTS_DIR, load_meta, stockfish_path
+
+RUN = str(RESULTS_DIR / 'run2000')
+STOCKFISH = stockfish_path()
 SF_DEPTH = 12
 
 
@@ -197,7 +199,7 @@ def run_sf(games, itos, workers, limit=None):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--part', choices=['subject', 'sf'], required=True)
-    ap.add_argument('--ckpt', default=os.path.join(HERE, 'data', 'ckpt8.pt'))
+    ap.add_argument('--ckpt', default=str(DATA_DIR / 'ckpt8.pt'))
     ap.add_argument('--threads', type=int, default=6)
     ap.add_argument('--workers', type=int, default=4)
     ap.add_argument('--limit', type=int, default=None, help='only the first N positions (timing test)')
@@ -207,7 +209,7 @@ def main():
     d = pickle.load(open(os.path.join(RUN, 'games.pkl'), 'rb'))
     games = d['games']
     meta = np.load(os.path.join(RUN, 'meta.npz'))
-    itos = pickle.load(open(os.path.join(REPO, 'models', 'meta.pkl'), 'rb'))['itos']
+    itos = load_meta()['itos']
     npos = sum(len(g['positions']) for g in games)
     assert npos == len(meta['dot']), (npos, len(meta['dot']))
     if args.part == 'subject':

@@ -1,7 +1,9 @@
-import numpy as np, torch, torch.nn as nn, torch.nn.functional as F, pickle, json, time
+import numpy as np, torch, torch.nn as nn, torch.nn.functional as F, pickle, json, os, sys, time
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from paths import RESULTS_DIR
 from run_experiment import eval_probe, NAMES
 torch.set_num_threads(12)
-out='results/test120'
+out = str(RESULTS_DIR / 'test120')
 X=np.load(f'{out}/X.npy', mmap_mode='r'); Y=torch.from_numpy(np.load(f'{out}/Y.npy')).long()
 M=np.load(f'{out}/meta.npz', allow_pickle=True); gid=M['game_id']; spt=M['split']
 tr=torch.from_numpy(np.where(spt=='train')[0]); va=torch.from_numpy(np.where(spt=='val')[0]); te=torch.from_numpy(np.where(spt=='test')[0])

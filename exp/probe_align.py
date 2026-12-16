@@ -1,8 +1,10 @@
-import ast, csv, pickle, time
+import ast, csv, os, sys, time
 import numpy as np, torch, chess
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from gpt import GPT
+from paths import DATA_DIR, load_meta, released_probe_path
 torch.set_num_threads(12)
-meta = pickle.load(open('./repo/models/meta.pkl','rb'))
+meta = load_meta()
 itos = meta['itos']
 P2H = {-6:0,-5:1,-4:2,-3:3,-2:4,-1:5,0:6,1:7,2:8,3:9,4:10,5:11,6:12}
 P2I = {chess.PAWN:1, chess.KNIGHT:2, chess.BISHOP:3, chess.ROOK:4, chess.QUEEN:5, chess.KING:6}
@@ -31,7 +33,7 @@ def game_data(s):
     return out
 N=60
 seqs=[]; gd_all=[]
-with open('data/enc/lichess_100mb_blocks_encoded.csv') as f:
+with open(DATA_DIR / 'enc' / 'lichess_100mb_blocks_encoded.csv') as f:
     r=csv.reader(f); next(r)
     for row in r:
         if len(seqs)>=N: break
@@ -40,9 +42,9 @@ with open('data/enc/lichess_100mb_blocks_encoded.csv') as f:
         gd=game_data(s)
         if not gd: continue
         seqs.append(toks); gd_all.append(gd)
-m=GPT.from_ckpt('data/ckpt8.pt')
+m=GPT.from_ckpt(str(DATA_DIR / 'ckpt8.pt'))
 
-probe5 = torch.load('./repo/linear_probes/saved_probes/tf_lens_lichess_8layers_ckpt_no_optimizer_chess_piece_probe_layer_5.pth', map_location='cpu', weights_only=False)
+probe5 = torch.load(released_probe_path(5), map_location='cpu', weights_only=False)
 print('probe type', type(probe5), getattr(probe5,'shape',None))
 if isinstance(probe5, dict): print(probe5.keys())
 P = probe5['linear_probe'].squeeze(0)

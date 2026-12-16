@@ -25,7 +25,7 @@ def main():
     ap.add_argument('--mode', choices=['grpo', 'sft_continue'], default='grpo')
     ap.add_argument('--data', default='sft_data')
     ap.add_argument('--out', default='runs/rl_grpo')
-    ap.add_argument('--ckpt', default='runs/av_sft/best',
+    ap.add_argument('--ckpt', default='runs/clean50k/best',
                     help='SFT verbalizer to start from, or "base": untuned LM + random P (no SFT)')
     ap.add_argument('--recon', default='runs/ar_sft/best')
     ap.add_argument('--recon_model', default=QWEN, help='base LM of the reconstructor (always 0.5B)')

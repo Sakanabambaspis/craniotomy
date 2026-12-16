@@ -1,8 +1,10 @@
-import ast, csv, pickle, time
+import ast, csv, os, sys, time
 import numpy as np, torch, chess
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from gpt import GPT
+from paths import DATA_DIR, load_meta
 torch.set_num_threads(12)
-meta = pickle.load(open('./repo/models/meta.pkl','rb'))
+meta = load_meta()
 itos = meta['itos']
 P2H = {-6:0,-5:1,-4:2,-3:3,-2:4,-1:5,0:6,1:7,2:8,3:9,4:10,5:11,6:12}
 P2I = {chess.PAWN:1, chess.KNIGHT:2, chess.BISHOP:3, chess.ROOK:4, chess.QUEEN:5, chess.KING:6}
@@ -31,7 +33,7 @@ def game_data(s):
 
 N=100
 seqs=[]; dots=[]; lb=[]; la=[]
-with open('data/enc/lichess_100mb_blocks_encoded.csv') as f:
+with open(DATA_DIR / 'enc' / 'lichess_100mb_blocks_encoded.csv') as f:
     r=csv.reader(f); next(r)
     for row in r:
         if len(seqs)>=N: break
@@ -43,7 +45,7 @@ with open('data/enc/lichess_100mb_blocks_encoded.csv') as f:
         dots.append(np.array([x[0] for x in gd]))
         lb.append(np.array([x[1] for x in gd])); la.append(np.array([x[2] for x in gd]))
 print('games',len(seqs),'dots',sum(len(x) for x in dots))
-m=GPT.from_ckpt('data/ckpt8.pt')
+m=GPT.from_ckpt(str(DATA_DIR / 'ckpt8.pt'))
 X={L:[] for L in range(8)}; Yb=[]; Ya=[]
 t0=time.time()
 for b in range(0,len(seqs),10):

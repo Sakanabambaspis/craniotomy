@@ -1,13 +1,14 @@
-import ast, csv, pickle, os, sys, torch
+import ast, csv, os, sys, torch
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from gpt import GPT
+from paths import DATA_DIR, load_meta
 torch.set_num_threads(12)
-meta = pickle.load(open('./repo/models/meta.pkl','rb'))
+meta = load_meta()
 itos, stoi = meta['itos'], meta['stoi']
-m = GPT.from_ckpt('data/ckpt8.pt')
+m = GPT.from_ckpt(str(DATA_DIR / 'ckpt8.pt'))
 
 rows=[]
-with open('data/enc/lichess_100mb_blocks_encoded.csv') as f:
+with open(DATA_DIR / 'enc' / 'lichess_100mb_blocks_encoded.csv') as f:
     r=csv.reader(f); next(r)
     for row in r:
         rows.append(ast.literal_eval(row[0])[:1023])

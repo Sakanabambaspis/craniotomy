@@ -1,14 +1,15 @@
-import argparse, csv, json, math, os, pickle, random, time
+import argparse, csv, json, math, os, pickle, random, sys, time
 import numpy as np
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
 import chess
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from gpt import GPT
+from paths import DATA_DIR, RESULTS_DIR, load_meta
 
 torch.set_num_threads(12)
-META = pickle.load(open('./repo/models/meta.pkl','rb'))
-ITOS, STOI = META['itos'], META['stoi']
 NAMES = ['bk','bq','br','bb','bn','bp','.','wp','wn','wb','wr','wq','wk']
 P2H = {-6:0,-5:1,-4:2,-3:3,-2:4,-1:5,0:6,1:7,2:8,3:9,4:10,5:11,6:12}
 P2I = {chess.PAWN:1, chess.KNIGHT:2, chess.BISHOP:3, chess.ROOK:4, chess.QUEEN:5, chess.KING:6}
@@ -63,7 +64,11 @@ def parse_positions(s):
                     'prev':prev,'material':material})
     return out
 
-def load_games(n, seed, path='data/raw/lichess_100mb.csv'):
+def load_games(n, seed, path=None, stoi=None):
+    if path is None:
+        path = str(DATA_DIR / 'raw' / 'lichess_100mb.csv')
+    if stoi is None:
+        stoi = load_meta()['stoi']
     rows = []
     with open(path) as f:
         r = csv.reader(f); next(r)
@@ -79,7 +84,7 @@ def load_games(n, seed, path='data/raw/lichess_100mb.csv'):
         s = ';' + t
         if len(s) > 1023: s = s[:1023]
         try:
-            toks = [STOI[c] for c in s]
+            toks = [stoi[c] for c in s]
         except KeyError:
             skipped += 1; continue
         pos = parse_positions(s)
@@ -96,7 +101,9 @@ def split_games(games, seed):
     tr = set(gids[:ntr]); va = set(gids[ntr:ntr+nval]); te = set(gids[ntr+nval:])
     return tr, va, te
 
-def harvest(games, out_dir, split, batch_size=16, ckpt='data/ckpt8.pt'):
+def harvest(games, out_dir, split, batch_size=16, ckpt=None):
+    if ckpt is None:
+        ckpt = str(DATA_DIR / 'ckpt8.pt')
     os.makedirs(out_dir, exist_ok=True)
     model = GPT.from_ckpt(ckpt)
     Xl = {L: [] for L in range(8)}
@@ -209,8 +216,8 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--n', type=int, default=2000)
     ap.add_argument('--seed', type=int, default=0)
-    ap.add_argument('--out', default='results/run2000')
-    ap.add_argument('--ckpt', default='data/ckpt8.pt')
+    ap.add_argument('--out', default=str(RESULTS_DIR / 'run2000'))
+    ap.add_argument('--ckpt', default=str(DATA_DIR / 'ckpt8.pt'))
     ap.add_argument('--skip-load', action='store_true',
                     help='reuse the frozen games.pkl sample/split (never re-sample)')
     args = ap.parse_args()

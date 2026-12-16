@@ -7,13 +7,16 @@ exported for later generation/verification only. Activations: layer 5
 import json
 import os
 import pickle
+import sys
 import numpy as np
 
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
 from caption_lib import board_to_caption
 
-RUN = '../results/run2000'
+RUN = os.environ.get('CRANIOTOMY_RUN', os.path.normpath(os.path.join(HERE, '..', 'results', 'run2000')))
 LAYER = int(os.environ.get('CAP_LAYER', '5'))
-OUT = 'sft_data' if LAYER == 5 else f'sft_data_l{LAYER}'
+OUT = os.path.join(HERE, 'sft_data' if LAYER == 5 else f'sft_data_l{LAYER}')
 os.makedirs(OUT, exist_ok=True)
 
 Y = np.load(f'{RUN}/Y.npy')

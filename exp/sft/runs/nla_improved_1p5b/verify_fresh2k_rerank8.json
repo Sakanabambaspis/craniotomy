@@ -1,0 +1,591 @@
+{
+  "n_positions": 2000,
+  "model": "Qwen/Qwen2.5-1.5B-Instruct",
+  "probe_layer": 5,
+  "seed": 1,
+  "exclude_seed": 0,
+  "exclude_n": 2000,
+  "verbalizer": {
+    "parse_rate": 1.0,
+    "assertion_precision": 0.9524674538298517,
+    "claim_recall": 0.949142315317645,
+    "board_exact_rate": 0.5105,
+    "material_accuracy": 0.795,
+    "conf_verified_claims": 42996,
+    "conf_verified_precision": 0.9590427016466648,
+    "stratification": {
+      "claim_probe_right": 42697,
+      "claim_probe_right_wrong": 1604,
+      "claim_probe_wrong_right": 2951,
+      "both_wrong_same": 258,
+      "both_wrong_diff": 336
+    },
+    "released_stratification": {
+      "claim_probe_right": 45474,
+      "claim_probe_right_wrong": 1958,
+      "claim_probe_wrong_right": 528,
+      "both_wrong_same": 163,
+      "both_wrong_diff": 77
+    },
+    "near_miss": {
+      "displaced_share": 0.9494995450409464,
+      "invented_share": 0.050500454959053684,
+      "displaced_median_chebyshev": 1.0
+    },
+    "by_move": [
+      {
+        "moves": "1-4",
+        "n_positions": 152,
+        "precision": 0.9995880535530381,
+        "recall": 0.9995880535530381,
+        "board_exact": 0.993421052631579
+      },
+      {
+        "moves": "4-10",
+        "n_positions": 350,
+        "precision": 0.9976750674230447,
+        "recall": 0.9973040810634936,
+        "board_exact": 0.94
+      },
+      {
+        "moves": "10-20",
+        "n_positions": 550,
+        "precision": 0.9665766374071574,
+        "recall": 0.9633243606998654,
+        "board_exact": 0.5272727272727272
+      },
+      {
+        "moves": "20-35",
+        "n_positions": 604,
+        "precision": 0.9033662703064813,
+        "recall": 0.8971309771309771,
+        "board_exact": 0.24668874172185432
+      },
+      {
+        "moves": "35-60",
+        "n_positions": 309,
+        "precision": 0.867104183757178,
+        "recall": 0.861918999728187,
+        "board_exact": 0.2815533980582524
+      },
+      {
+        "moves": "60-+",
+        "n_positions": 35,
+        "precision": 0.84,
+        "recall": 0.8289473684210527,
+        "board_exact": 0.42857142857142855
+      }
+    ],
+    "balanced_precision": 0.9290517020744832
+  },
+  "probe_caption_reference": {
+    "parse_rate": 0.9985,
+    "assertion_precision": 0.9716924358855662,
+    "claim_recall": 0.904684940953366,
+    "board_exact_rate": 0.306,
+    "material_accuracy": 0.3780671006509765,
+    "conf_verified_claims": 40776,
+    "conf_verified_precision": 0.9894791053560918,
+    "stratification": {
+      "claim_probe_right": 41981,
+      "claim_probe_right_wrong": 0,
+      "claim_probe_wrong_right": 0,
+      "both_wrong_same": 1223,
+      "both_wrong_diff": 0
+    },
+    "released_stratification": {
+      "claim_probe_right": 42891,
+      "claim_probe_right_wrong": 975,
+      "claim_probe_wrong_right": 65,
+      "both_wrong_same": 226,
+      "both_wrong_diff": 22
+    },
+    "near_miss": {
+      "displaced_share": 0.874897792313982,
+      "invented_share": 0.12510220768601799,
+      "displaced_median_chebyshev": 1.0
+    },
+    "by_move": [
+      {
+        "moves": "1-4",
+        "n_positions": 152,
+        "precision": 0.999176276771005,
+        "recall": 0.9993820803295571,
+        "board_exact": 0.9736842105263158
+      },
+      {
+        "moves": "4-10",
+        "n_positions": 350,
+        "precision": 0.996080627099664,
+        "recall": 0.9922840940782746,
+        "board_exact": 0.8028571428571428
+      },
+      {
+        "moves": "10-20",
+        "n_positions": 550,
+        "precision": 0.9768802228412257,
+        "recall": 0.9440107671601615,
+        "board_exact": 0.2909090909090909
+      },
+      {
+        "moves": "20-35",
+        "n_positions": 604,
+        "precision": 0.944953253195955,
+        "recall": 0.8237006237006237,
+        "board_exact": 0.0380794701986755
+      },
+      {
+        "moves": "35-60",
+        "n_positions": 309,
+        "precision": 0.9058161350844278,
+        "recall": 0.6561565642837728,
+        "board_exact": 0.0
+      },
+      {
+        "moves": "60-+",
+        "n_positions": 35,
+        "precision": 0.864,
+        "recall": 0.47368421052631576,
+        "board_exact": 0.0
+      }
+    ]
+  },
+  "released_probe_reference": {
+    "parse_rate": 1.0,
+    "assertion_precision": 0.9871140763997907,
+    "claim_recall": 0.9756271011119731,
+    "board_exact_rate": 0.6,
+    "material_accuracy": 0.6575,
+    "conf_verified_claims": 42315,
+    "conf_verified_precision": 0.9894363700815314,
+    "stratification": {
+      "claim_probe_right": 42198,
+      "claim_probe_right_wrong": 282,
+      "claim_probe_wrong_right": 3357,
+      "both_wrong_same": 226,
+      "both_wrong_diff": 83
+    },
+    "released_stratification": {
+      "claim_probe_right": 45273,
+      "claim_probe_right_wrong": 0,
+      "claim_probe_wrong_right": 0,
+      "both_wrong_same": 591,
+      "both_wrong_diff": 0
+    },
+    "near_miss": {
+      "displaced_share": 0.9272419627749577,
+      "invented_share": 0.0727580372250423,
+      "displaced_median_chebyshev": 1.0
+    },
+    "by_move": [
+      {
+        "moves": "1-4",
+        "n_positions": 152,
+        "precision": 0.9997940691927513,
+        "recall": 1.0,
+        "board_exact": 0.993421052631579
+      },
+      {
+        "moves": "4-10",
+        "n_positions": 350,
+        "precision": 0.9987903601004932,
+        "recall": 0.9978618573951845,
+        "board_exact": 0.9228571428571428
+      },
+      {
+        "moves": "10-20",
+        "n_positions": 550,
+        "precision": 0.9936262544073773,
+        "recall": 0.9861372812920592,
+        "board_exact": 0.6872727272727273
+      },
+      {
+        "moves": "20-35",
+        "n_positions": 604,
+        "precision": 0.9807987711213517,
+        "recall": 0.9557588357588358,
+        "board_exact": 0.423841059602649
+      },
+      {
+        "moves": "35-60",
+        "n_positions": 309,
+        "precision": 0.9440203562340967,
+        "recall": 0.9075835824952433,
+        "board_exact": 0.2783171521035599
+      },
+      {
+        "moves": "60-+",
+        "n_positions": 35,
+        "precision": 0.7674418604651163,
+        "recall": 0.868421052631579,
+        "board_exact": 0.17142857142857143
+      }
+    ]
+  },
+  "constant_start_reference": {
+    "parse_rate": 1.0,
+    "assertion_precision": 0.376046875,
+    "claim_recall": 0.5186406344280665,
+    "board_exact_rate": 0.0245,
+    "material_accuracy": 0.4135,
+    "conf_verified_claims": 62480,
+    "conf_verified_precision": 0.38244238156209986,
+    "stratification": {
+      "claim_probe_right": 61744,
+      "claim_probe_right_wrong": 37902,
+      "claim_probe_wrong_right": 225,
+      "both_wrong_same": 418,
+      "both_wrong_diff": 1613
+    },
+    "released_stratification": {
+      "claim_probe_right": 63116,
+      "claim_probe_right_wrong": 39185,
+      "claim_probe_wrong_right": 136,
+      "both_wrong_same": 182,
+      "both_wrong_diff": 566
+    },
+    "near_miss": {
+      "displaced_share": 0.8343475321162948,
+      "invented_share": 0.16565246788370522,
+      "displaced_median_chebyshev": 2.0
+    },
+    "by_move": [
+      {
+        "moves": "1-4",
+        "n_positions": 152,
+        "precision": 0.9379111842105263,
+        "recall": 0.9396498455200823,
+        "board_exact": 0.3223684210526316
+      },
+      {
+        "moves": "4-10",
+        "n_positions": 350,
+        "precision": 0.699375,
+        "recall": 0.72817700102259,
+        "board_exact": 0.0
+      },
+      {
+        "moves": "10-20",
+        "n_positions": 550,
+        "precision": 0.40897727272727274,
+        "recall": 0.4843876177658143,
+        "board_exact": 0.0
+      },
+      {
+        "moves": "20-35",
+        "n_positions": 604,
+        "precision": 0.19546771523178808,
+        "recall": 0.3141787941787942,
+        "board_exact": 0.0
+      },
+      {
+        "moves": "35-60",
+        "n_positions": 309,
+        "precision": 0.06947815533980582,
+        "recall": 0.1867355259581408,
+        "board_exact": 0.0
+      },
+      {
+        "moves": "60-+",
+        "n_positions": 35,
+        "precision": 0.008035714285714285,
+        "recall": 0.039473684210526314,
+        "board_exact": 0.0
+      }
+    ],
+    "balanced_precision": 0.38654084029918456
+  },
+  "lift_over_constant": [
+    0.06167686934251182,
+    0.2983000674230447,
+    0.5575993646798847,
+    0.7078985550746932,
+    0.7976260284173722,
+    0.8319642857142857
+  ],
+  "balanced_lift_over_constant": 0.5425108617752986,
+  "examples": [
+    {
+      "kind": "exact",
+      "text": "White to move. White: K g1, Q d3, R a1, R d1, B c1, B e2, N b1, pawns a2 b2 c3 f2 g2 h2. Black: K g8, Q e7, R a8, R f8, B d7, B g7, N d5, pawns a7 c6 e6 f5 g6 h7. Material: level.",
+      "truth": "White to move. White: K g1, Q d3, R a1, R d1, B c1, B e2, N b1, pawns a2 b2 c3 f2 g2 h2. Black: K g8, Q e7, R a8, R f8, B d7, B g7, N d5, pawns a7 c6 e6 f5 g6 h7. Material: level."
+    },
+    {
+      "kind": "exact",
+      "text": "White to move. White: K e1, Q d1, R a1, R h1, B c1, B c4, N b1, N f3, pawns a2 b2 c2 d2 e4 f2 g2 h2. Black: K e8, Q d8, R a8, R h8, B c8, B f8, N b8, N g8, pawns a7 b7 c5 d5 e6 f7 g7 h7. Material: level.",
+      "truth": "White to move. White: K e1, Q d1, R a1, R h1, B c1, B c4, N b1, N f3, pawns a2 b2 c2 d2 e4 f2 g2 h2. Black: K e8, Q d8, R a8, R h8, B c8, B f8, N b8, N g8, pawns a7 b7 c5 d5 e6 f7 g7 h7. Material: level."
+    },
+    {
+      "kind": "exact",
+      "text": "White to move. White: K g1, Q d3, R a1, R f1, B c1, B f3, N c3, pawns a2 b2 c4 d5 e4 f2 g2 h2. Black: K g8, Q d8, R a8, R f8, B g7, N d7, pawns a7 b7 c7 d6 e5 f7 g6 h7. Material: white +3.",
+      "truth": "White to move. White: K g1, Q d3, R a1, R f1, B c1, B f3, N c3, pawns a2 b2 c4 d5 e4 f2 g2 h2. Black: K g8, Q d8, R a8, R f8, B g7, N d7, pawns a7 b7 c7 d6 e5 f7 g6 h7. Material: white +3."
+    },
+    {
+      "kind": "inexact",
+      "text": "White to move. White: K c1, Q f2, R d1, R g1, N c3, pawns a2 b2 d5 f4 g3 h2. Black: K d7, Q e7, R e8, B a6, N f6, pawns a7 b6 c7 e5 f7 g7 h7. Material: white +1.",
+      "truth": "White to move. White: K c1, Q f2, R d1, R g1, N c3, pawns a2 b2 d5 f4 g3 h4. Black: K d7, Q e7, R e8, B a6, N f6, pawns a7 b7 c7 e5 f7 g7 h7. Material: white +1."
+    },
+    {
+      "kind": "exact",
+      "text": "White to move. White: K h1, Q d1, R a1, R f1, B c1, B c2, N f3, pawns a2 b2 c3 d4 f4 g2 h3. Black: K g8, Q b6, R a8, R e8, B f5, B f6, N e7, pawns a5 b7 c4 d5 f7 g6 h7. Material: level.",
+      "truth": "White to move. White: K h1, Q d1, R a1, R f1, B c1, B c2, N f3, pawns a2 b2 c3 d4 f4 g2 h3. Black: K g8, Q b6, R a8, R e8, B f5, B f6, N e7, pawns a5 b7 c4 d5 f7 g6 h7. Material: level."
+    },
+    {
+      "kind": "exact",
+      "text": "White to move. White: K e1, Q d1, R a1, R h1, B c1, B f1, N b1, N d4, pawns a2 b2 c2 e4 f2 g2 h2. Black: K e8, Q d8, R a8, R h8, B c8, B f8, N c6, N g8, pawns a7 b7 d6 e7 f7 g7 h7. Material: level.",
+      "truth": "White to move. White: K e1, Q d1, R a1, R h1, B c1, B f1, N b1, N d4, pawns a2 b2 c2 e4 f2 g2 h2. Black: K e8, Q d8, R a8, R h8, B c8, B f8, N c6, N g8, pawns a7 b7 d6 e7 f7 g7 h7. Material: level."
+    },
+    {
+      "kind": "exact",
+      "text": "White to move. White: K e1, Q d1, R a1, R h1, B c1, B g2, N b1, N f3, pawns a2 b2 c2 d2 e2 f2 g3 h2. Black: K e8, Q d8, R a8, R h8, B f8, B g4, N b8, N f6, pawns a7 b7 c7 d5 e7 f7 g7 h7. Material: level.",
+      "truth": "White to move. White: K e1, Q d1, R a1, R h1, B c1, B g2, N b1, N f3, pawns a2 b2 c2 d2 e2 f2 g3 h2. Black: K e8, Q d8, R a8, R h8, B f8, B g4, N b8, N f6, pawns a7 b7 c7 d5 e7 f7 g7 h7. Material: level."
+    },
+    {
+      "kind": "exact",
+      "text": "White to move. White: K d1, Q d3, R a1, B c1, B f1, pawns a2 b2 d2 f3 g2 h2. Black: K c8, Q g5, R d8, R e8, B e6, N c6, pawns a7 b7 c7 d5 f7 g7 h7. Material: black +6.",
+      "truth": "White to move. White: K d1, Q d3, R a1, B c1, B f1, pawns a2 b2 d2 f3 g2 h2. Black: K c8, Q g5, R d8, R e8, B e6, N c6, pawns a7 b7 c7 d5 f7 g7 h7. Material: black +6."
+    },
+    {
+      "kind": "exact",
+      "text": "White to move. White: K e1, Q d1, R a1, R h1, B c1, B f1, N b1, N g1, pawns a2 b2 c2 d2 e2 f2 g2 h2. Black: K e8, Q d8, R a8, R h8, B c8, B f8, N b8, N g8, pawns a7 b7 c7 d7 e7 f7 g7 h7. Material: level.",
+      "truth": "White to move. White: K e1, Q d1, R a1, R h1, B c1, B f1, N b1, N g1, pawns a2 b2 c2 d2 e2 f2 g2 h2. Black: K e8, Q d8, R a8, R h8, B c8, B f8, N b8, N g8, pawns a7 b7 c7 d7 e7 f7 g7 h7. Material: level."
+    },
+    {
+      "kind": "exact",
+      "text": "White to move. White: K g1, Q d1, R a1, R f1, B c1, B e2, N f3, pawns a2 b2 c2 d4 f2 g2 h2. Black: K e8, Q d8, R a8, R h8, B c3, B c8, N b8, N f6, pawns a7 b7 c6 d5 f7 g7 h7. Material: black +3.",
+      "truth": "White to move. White: K g1, Q d1, R a1, R f1, B c1, B e2, N f3, pawns a2 b2 c2 d4 f2 g2 h2. Black: K e8, Q d8, R a8, R h8, B c3, B c8, N b8, N f6, pawns a7 b7 c6 d5 f7 g7 h7. Material: black +3."
+    },
+    {
+      "kind": "inexact",
+      "text": "White to move. White: K h1, Q e8, R f1, pawns a2 b4 c4 d5 e6 g2 h3. Black: K h7, Q g3, B b7, N g7, pawns a7 b6 g5 h6. Material: white +2.",
+      "truth": "White to move. White: K h1, Q e8, R f1, pawns a2 b4 c4 d5 e6 g2 h3. Black: K h7, Q g3, R g7, B b7, pawns a7 b6 g5 h6. Material: level."
+    },
+    {
+      "kind": "inexact",
+      "text": "White to move. White: K g1, Q d1, R a1, R f1, B d3, N h2, N h5, pawns a4 b5 d4 e3 e5 g2 h3. Black: K g8, Q c7, R c8, R e7, B e8, B f6, N a5, pawns a6 b7 d5 e6 f7 g7 h6. Material: level.",
+      "truth": "White to move. White: K g1, Q d1, R a1, R f1, B d3, N h2, N h5, pawns a4 b5 d4 e3 e5 g2 h3. Black: K g8, Q c7, R c3, R c8, B e7, B e8, N a7, pawns a5 b7 d5 e6 f7 g7 h6. Material: level."
+    }
+  ],
+  "rerank_controls": {
+    "n_samples": 8,
+    "random_of_n": {
+      "parse_rate": 1.0,
+      "assertion_precision": 0.9337318087318087,
+      "claim_recall": 0.9291440393069563,
+      "board_exact_rate": 0.4295,
+      "material_accuracy": 0.7475,
+      "conf_verified_claims": 43045,
+      "conf_verified_precision": 0.9425020327564178,
+      "stratification": {
+        "claim_probe_right": 42817,
+        "claim_probe_right_wrong": 2367,
+        "claim_probe_wrong_right": 2666,
+        "both_wrong_same": 275,
+        "both_wrong_diff": 418
+      },
+      "released_stratification": {
+        "claim_probe_right": 45457,
+        "claim_probe_right_wrong": 2800,
+        "claim_probe_wrong_right": 459,
+        "both_wrong_same": 163,
+        "both_wrong_diff": 97
+      },
+      "near_miss": {
+        "displaced_share": 0.9516339869281045,
+        "invented_share": 0.048366013071895426,
+        "displaced_median_chebyshev": 1.0
+      },
+      "by_move": [
+        {
+          "moves": "1-4",
+          "n_positions": 152,
+          "precision": 0.9995880535530381,
+          "recall": 0.9995880535530381,
+          "board_exact": 0.993421052631579
+        },
+        {
+          "moves": "4-10",
+          "n_positions": 350,
+          "precision": 0.9951650395165039,
+          "recall": 0.9949800130147811,
+          "board_exact": 0.8942857142857142
+        },
+        {
+          "moves": "10-20",
+          "n_positions": 550,
+          "precision": 0.9481081081081081,
+          "recall": 0.9442799461641992,
+          "board_exact": 0.42
+        },
+        {
+          "moves": "20-35",
+          "n_positions": 604,
+          "precision": 0.8695103483089349,
+          "recall": 0.8594594594594595,
+          "board_exact": 0.15728476821192053
+        },
+        {
+          "moves": "35-60",
+          "n_positions": 309,
+          "precision": 0.828039430449069,
+          "recall": 0.8219624898070128,
+          "board_exact": 0.18446601941747573
+        },
+        {
+          "moves": "60-+",
+          "n_positions": 35,
+          "precision": 0.7412280701754386,
+          "recall": 0.7412280701754386,
+          "board_exact": 0.34285714285714286
+        }
+      ],
+      "balanced_precision": 0.8969398416851821
+    },
+    "majority_vote_of_n": {
+      "parse_rate": 1.0,
+      "assertion_precision": 0.9447996868067337,
+      "claim_recall": 0.9361261960175847,
+      "board_exact_rate": 0.45,
+      "material_accuracy": 0.6925,
+      "conf_verified_claims": 42843,
+      "conf_verified_precision": 0.9532945872137806,
+      "stratification": {
+        "claim_probe_right": 42610,
+        "claim_probe_right_wrong": 1892,
+        "claim_probe_wrong_right": 2722,
+        "both_wrong_same": 285,
+        "both_wrong_diff": 361
+      },
+      "released_stratification": {
+        "claim_probe_right": 45269,
+        "claim_probe_right_wrong": 2292,
+        "claim_probe_wrong_right": 463,
+        "both_wrong_same": 170,
+        "both_wrong_diff": 76
+      },
+      "near_miss": {
+        "displaced_share": 0.9578408195429472,
+        "invented_share": 0.042159180457052796,
+        "displaced_median_chebyshev": 1.0
+      },
+      "by_move": [
+        {
+          "moves": "1-4",
+          "n_positions": 152,
+          "precision": 0.9995880535530381,
+          "recall": 0.9995880535530381,
+          "board_exact": 0.993421052631579
+        },
+        {
+          "moves": "4-10",
+          "n_positions": 350,
+          "precision": 0.9954431321491677,
+          "recall": 0.9950729757367296,
+          "board_exact": 0.9028571428571428
+        },
+        {
+          "moves": "10-20",
+          "n_positions": 550,
+          "precision": 0.9590052852690066,
+          "recall": 0.9524226110363392,
+          "board_exact": 0.4509090909090909
+        },
+        {
+          "moves": "20-35",
+          "n_positions": 604,
+          "precision": 0.8899152542372881,
+          "recall": 0.8732640332640332,
+          "board_exact": 0.1837748344370861
+        },
+        {
+          "moves": "35-60",
+          "n_positions": 309,
+          "precision": 0.8510579064587973,
+          "recall": 0.8309323185648274,
+          "board_exact": 0.19741100323624594
+        },
+        {
+          "moves": "60-+",
+          "n_positions": 35,
+          "precision": 0.7818181818181819,
+          "recall": 0.7543859649122807,
+          "board_exact": 0.37142857142857144
+        }
+      ],
+      "balanced_precision": 0.9128046355809135
+    },
+    "oracle_of_n": {
+      "parse_rate": 1.0,
+      "assertion_precision": 0.9598305011458469,
+      "claim_recall": 0.9567278682872166,
+      "board_exact_rate": 0.534,
+      "material_accuracy": 0.807,
+      "conf_verified_claims": 42975,
+      "conf_verified_precision": 0.965933682373473,
+      "stratification": {
+        "claim_probe_right": 42586,
+        "claim_probe_right_wrong": 1346,
+        "claim_probe_wrong_right": 3156,
+        "both_wrong_same": 211,
+        "both_wrong_diff": 301
+      },
+      "released_stratification": {
+        "claim_probe_right": 45455,
+        "claim_probe_right_wrong": 1660,
+        "claim_probe_wrong_right": 601,
+        "both_wrong_same": 131,
+        "both_wrong_diff": 67
+      },
+      "near_miss": {
+        "displaced_share": 0.9402583423035522,
+        "invented_share": 0.05974165769644779,
+        "displaced_median_chebyshev": 1.0
+      },
+      "by_move": [
+        {
+          "moves": "1-4",
+          "n_positions": 152,
+          "precision": 0.9995880535530381,
+          "recall": 0.9995880535530381,
+          "board_exact": 0.993421052631579
+        },
+        {
+          "moves": "4-10",
+          "n_positions": 350,
+          "precision": 0.9981400539384357,
+          "recall": 0.997768894673236,
+          "board_exact": 0.9485714285714286
+        },
+        {
+          "moves": "10-20",
+          "n_positions": 550,
+          "precision": 0.9720817317418572,
+          "recall": 0.9700538358008075,
+          "board_exact": 0.5654545454545454
+        },
+        {
+          "moves": "20-35",
+          "n_positions": 604,
+          "precision": 0.9162969783209174,
+          "recall": 0.9103534303534303,
+          "board_exact": 0.26986754966887416
+        },
+        {
+          "moves": "35-60",
+          "n_positions": 309,
+          "precision": 0.8930627913353442,
+          "recall": 0.8852949170970372,
+          "board_exact": 0.3106796116504854
+        },
+        {
+          "moves": "60-+",
+          "n_positions": 35,
+          "precision": 0.8565022421524664,
+          "recall": 0.8377192982456141,
+          "board_exact": 0.42857142857142855
+        }
+      ],
+      "balanced_precision": 0.939278641840343
+    }
+  }
+}

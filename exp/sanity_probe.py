@@ -1,9 +1,11 @@
-import ast, csv, pickle, time, sys
+import ast, csv, os, sys, time
 import numpy as np, torch, chess
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from gpt import GPT
+from paths import DATA_DIR, load_meta
 
 torch.set_num_threads(12)
-meta = pickle.load(open('./repo/models/meta.pkl','rb'))
+meta = load_meta()
 itos = meta['itos']
 
 PIECE_TO_ONE_HOT = {-6:0,-5:1,-4:2,-3:3,-2:4,-1:5,0:6,1:7,2:8,3:9,4:10,5:11,6:12}
@@ -47,7 +49,7 @@ def parse_game(s):
 N = int(sys.argv[1]) if len(sys.argv)>1 else 400
 POS_START = 25
 seqs, dott, lab = [], [], []
-with open('data/enc/lichess_100mb_blocks_encoded.csv') as f:
+with open(DATA_DIR / 'enc' / 'lichess_100mb_blocks_encoded.csv') as f:
     r = csv.reader(f); next(r)
     for row in r:
         if len(seqs) >= N: break
@@ -61,7 +63,7 @@ with open('data/enc/lichess_100mb_blocks_encoded.csv') as f:
         seqs.append(toks); dott.append(d); lab.append(l)
 print(f'games {len(seqs)}, positions {sum(len(x) for x in dott):,}', flush=True)
 
-model = GPT.from_ckpt('data/ckpt8.pt')
+model = GPT.from_ckpt(str(DATA_DIR / 'ckpt8.pt'))
 layers = list(range(8))
 X = {L: [] for L in layers}; Y = []
 t0 = time.time()

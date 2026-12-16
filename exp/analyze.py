@@ -7,11 +7,13 @@ Order of operations is the validity protocol:
   4. metrics.json written
 Test games are never opened before step 3.
 """
-import argparse, json, pickle
+import argparse, json, os, pickle, sys
 import numpy as np
 import torch
 import torch.nn.functional as F
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from paths import RESULTS_DIR, released_probe_path
 from run_experiment import NAMES, board_str
 
 BLANK = 6
@@ -107,7 +109,7 @@ def reliability_bins(conf, correct, bins=10):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument('--run', default='results/run2000')
+    ap.add_argument('--run', default=str(RESULTS_DIR / 'run2000'))
     ap.add_argument('--no-released', action='store_true',
                     help='control run (random-init): skip released-probe checks')
     args = ap.parse_args()
@@ -211,8 +213,7 @@ def main():
     assert set(spt) == {'train', 'val', 'test'}, 'split labels'
     # alignment: released Karvonen layer-5 probe on 20 val-cal games >= 0.90 sq
     if not args.no_released:
-        rel = torch.load('./repo/linear_probes/saved_probes/'
-                         'tf_lens_lichess_8layers_ckpt_no_optimizer_chess_piece_probe_layer_5.pth',
+        rel = torch.load(released_probe_path(5),
                          map_location='cpu', weights_only=False)['linear_probe'].squeeze(0)
         check_games = list(np.unique(gid[va_cal]))[:20]
         m = np.isin(gid[va_cal], check_games)

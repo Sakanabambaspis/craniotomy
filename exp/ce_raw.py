@@ -1,6 +1,8 @@
-import torch, time
+import os, sys, torch, time
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from paths import EXP_DIR
 torch.set_num_threads(12)
-d=torch.load('harvest60.pt', map_location='cpu', weights_only=False)
+d=torch.load(str(EXP_DIR / 'harvest60.pt'), map_location='cpu', weights_only=False)
 X,Y=d['X'][5], d['Y']; n=len(Y); ntr=int(n*0.8)
 Z=X  # raw
 def train(epochs,bs,lr,wd):

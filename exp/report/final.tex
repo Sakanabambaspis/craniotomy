@@ -1,0 +1,378 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage[htt]{hyphenat}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{colortbl}
+\usepackage{tcolorbox}
+\usepackage[colorlinks=true,linkcolor=blue,citecolor=blue,urlcolor=blue]{hyperref}
+
+\definecolor{bestbg}{HTML}{EBF5F0}
+
+\title{Craniotomy: Validating the Faithfulness of Natural Language\\
+Autoencoders under Known Ground Truth\\[4pt]\large Final Research Report}
+\author{YANG Wenyu\\
+AIST4010/ESTR4140 Foundation of Applied Deep Learning, Fall 2026\\
+Individual Project}
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+When evaluating activation-to-text explanations against exact ground truth in Karvonen's 25.7M chess-GPT~\cite{karvonen}, we find a sharp split between using a round-trip reconstructor to \emph{optimize} a verbalizer versus using it to \emph{select} outputs at test time. Optimizing the unsupervised round-trip Natural Language Autoencoder (NLA) objective~\cite{nla} via GRPO or Dr.\ GRPO fails to beat supervised continuation and lowers whole-board exactness ($35.0\% \to 31.1\%$ from \texttt{clean50k}; $5.3\% \to 2.2\%$ from \texttt{warm5k}), while weak-start alternating joint RL induces private-code drift (oracle-truth FVE $0.708 \to 0.473$). Yet using the \emph{same frozen reconstructor} for test-time Best-of-8 reranking lifts a 0.5B \emph{supervised activation verbalizer} (trained on \texttt{python-chess} board captions with zero move tokens in context) by $+5.8$~pp exact boards on \texttt{clean50k} ($35.0\% \to 40.8\%$) and $+7.8$~pp on our upgraded 0.5B model (\texttt{nla\_improved}: MLP+RMSNorm projector, $K=32$, full fine-tuning, 3 epochs), reaching \textbf{95.2\%} [94.8, 95.6] claim precision, \textbf{91.5\%} moved-piece F1, and \textbf{51.2\%} [48.6, 54.0] exact boards (1.5B reaches 95.2\% / 51.1\%)---still below Karvonen's 20k cross-entropy linear probe (60.9\% exact, 98.8\% per-square). Controlled against sampling and aggregation baselines on the same 8 candidates, Best-of-8 beats \texttt{random-of-8} by $+8.8$ to $+10.3$~pp exact boards and per-square \texttt{majority-vote-of-8} by $+7.3$ to $+8.1$~pp (every 95\% CI strictly positive), capturing \textbf{79.5\%--83.1\%} of \texttt{oracle-of-8} exact-board headroom without ground truth; all headline gains replicate on a disjoint fresh 2,000-position draw (0.5B + Best-of-8: \textbf{95.4\%} [94.9, 95.8] precision, \textbf{52.7\%} [49.8, 55.7] exact).
+
+Across 71,495 White-to-move positions from 2,000 Lichess games (strict game-level split, 2,000 test positions, 1,000-resample game-clustered 95\% bootstrap CIs), 95.6\% of baseline errors are spatial near-misses (mean Chebyshev distance 1.78 vs.\ 2.92 random null), yet 92.3\% occur on squares Karvonen's CE probe reads correctly. Under a fixed 1-epoch LoRA budget, 3-epoch 0.5B (92.9\% / 41.1\% exact) outperforms 1-epoch 7B (91.9\% / 39.5\%), showing that 1-epoch LoRA undertrained rather than settling whether backbone size matters when larger models are fully trained or evaluated beyond a closed 64-square grammar. Finally, round-trip Fraction of Variance Explained (FVE) is misaligned with board truth even on 100\% oracle captions, ranking oracle captions higher (0.671 FVE, 95.0\% rebuilt square accuracy) than a more accurate one-hot board ridge readout (0.531 FVE, 96.5\% per-square).
+\end{abstract}
+
+\section{Introduction}
+
+Natural Language Autoencoders (NLAs)~\cite{nla} pair an activation verbalizer (activation $\to$ text) with a reconstructor (text $\to$ activation) and evaluate explanations by round-trip reconstruction $\hat{x} \approx x$. Recent work demonstrates why round-trip scores alone cannot establish faithfulness: Dingeto~\cite{dingeto} shows in synthetic ground-truth sandboxes that co-trained pairs routinely form private codes and that specific claims rarely affect reconstruction, while \v{S}ekrst and Geld~\cite{sekrst} and Denamgana\"{\i}~\cite{denamganai} analyze why reconstruction tests activation identification rather than descriptive truth. At the same time, small-model replications (DeLeeuw, 8.1\% vs.\ 2.5\% document retrieval on 2B~\cite{deleeuw}; \texttt{nla-qwen-reimplementation} on 0.5B~\cite{nlakth}, $\sim$3\% FVE) yielded near-chance readout.
+
+To examine activation readouts on an independently trained, non-synthetic world-model subject, we use Karvonen's 8-layer 25.7M chess-GPT~\cite{karvonen}. We cross-examine three independent channels on identical White-to-move positions: (1)~exact \texttt{python-chess} board replay (plus subject greedy move and Stockfish~17.1 eval), (2)~calibrated linear probes on the residual stream, and (3)~a supervised activation verbalizer seeing only a single projected Layer-5 residual vector with zero move tokens in context, together with frozen-reconstructor and alternating joint RL runs that test the unsupervised round-trip NLA objective directly. Evaluating on 2,000 held-out test positions (1,000-resample game-clustered 95\% bootstrap CIs) yields four findings:
+\begin{enumerate}
+    \item \textbf{Use round-trip consistency to select at test time, not to optimize.} Optimizing round-trip MSE via GRPO or Dr.\ GRPO underperforms continuing SFT and drops exact boards ($35.0\% \to 31.1\%$ on \texttt{clean50k}; $5.3\% \to 2.2\%$ on \texttt{warm5k}), and weak-start joint RL induces private-code drift (oracle-truth FVE $0.708 \to 0.473$). By contrast, test-time Best-of-8 reranking with the same frozen reconstructor adds $+5.8$ to $+7.8$~pp exact boards over greedy, beats \texttt{random-of-8} by $+8.8$ to $+10.3$~pp and per-square \texttt{majority-vote-of-8} by $+7.3$ to $+8.1$~pp exact boards (capturing 79.5\%--83.1\% of \texttt{oracle-of-8} exact headroom without oracle access), and replicates on a disjoint fresh 2,000-position draw (95.4\% precision, 52.7\% exact on 0.5B).
+    \item \textbf{Supervised board faithfulness, near-miss anatomy, and L3--L5 dial.} A 0.5B supervised activation verbalizer (\texttt{nla\_improved} + Best-of-8) reaches 95.2\% claim precision and 51.2\% exact boards ($+70.0$~pp over constant start on moves 35--60), though still below Karvonen's 20k CE linear probe (60.9\% exact). Of baseline errors, 95.6\% are spatial near-misses (mean Chebyshev distance 1.78 vs.\ 2.92 random), 92.3\% fall where the CE probe is right, and degrading Layer~5 $\to$ 4 $\to$ 3 drives ridge probe-wrong error share up monotonically ($18.9\% \to 25.5\% \to 30.0\%$).
+    \item \textbf{Undertraining confounds 1-epoch LoRA scaling.} At 1-epoch LoRA, precision plateaus by 3B (91.9\%; 7B: 91.9\%) while 3-epoch 0.5B LoRA (92.9\% / 41.1\% exact) beats 1-epoch 7B (39.5\% exact), demonstrating undertraining at 1 epoch; 3B and 7B were not trained for 3 epochs, so scaling at full optimization remains untested.
+    \item \textbf{Round-trip FVE measures non-board variance.} Even on 100\% oracle captions, FVE ranks less-accurate board reconstructions (0.671, 95.0\% rebuilt square accuracy) above a one-hot linear board readout (0.531 FVE, 96.5\% square accuracy).
+\end{enumerate}
+
+\section{Related Work}
+
+\textbf{Linear probes, world models, and mechanistic interpretability.} Linear probes~\cite{alain} find features using linear classifiers, while Hewitt and Liang~\cite{hewitt} and Belinkov~\cite{belinkov} point out they may memorize labels or leak inputs unless benchmarked against controls. Following AIST4010 Lec~6 overfitting and shortcut discipline, we include majority-class, shuffled-label, and random-initialization controls for every layer. Next-token transformers learn linearly decodable board state in Othello~\cite{li} and chess~\cite{toshniwal}; Karvonen~\cite{karvonen} scaled this to real Lichess games and released the 8-layer subject checkpoint and 20k cross-entropy probe we reuse here. Sparse autoencoders~\cite{bricken} and circuit tracing~\cite{ameisen} decompose numerical directions and paths, whereas NLAs~\cite{nla} express activations in English.
+
+\textbf{NLA faithfulness, ground-truth tests, and monitorability.} Contemporaneous work has sharpened both empirical and conceptual critiques of round-trip NLA evaluation. Dingeto~\cite{dingeto} evaluates co-trained NLAs in synthetic ground-truth sandboxes, finds co-adapted private codes in 5/5 co-trained pairs, reports that only $\sim$2\% of specific claims in a released 7B verbalizer affect reconstruction, and proposes auxiliary linear probe heads (RECAP) on the subject. \v{S}ekrst and Geld~\cite{sekrst} argue that round-trip reconstruction tests information sufficiency (identifying an activation) rather than descriptive faithfulness, and Denamgana\"{\i}~\cite{denamganai} formalizes training vs.\ oversight as generative vs.\ discriminative referential games, showing NLA explanations identify activations against random distractors while failing to discriminate close single-claim rivals even without private conventions. Whereas these studies rely on synthetic co-trained sandboxes or conceptual/released-checkpoint analyses, we test Karvonen's independently trained chess-GPT with three-way attribution (game truth, dual linear probes, and L3--L5 dial), spatial error anatomy, and a direct comparison of round-trip RL optimization against test-time Best-of-8 reranking. Prior small-model studies~\cite{deleeuw,nlakth} also reported low readout; we examine 0.5B--7B supervised verbalizers alongside loss, pooling, and LR-schedule choices (Lec~8--17).
+
+\section{Method and Verification Protocol}
+
+\subsection{Overview}
+
+We evaluate three channels using the same White-to-move position: exact ground truth (\texttt{python-chess}, the model's first choice, and Stockfish~17.1), calibrated linear probes on the model's residual stream, and a supervised activation verbalizer (plus round-trip RL variants) on the projected activation. Figure~\ref{fig:layer_phase} (left) represents decodability of Layer~5 which is used in the main part of the experiment; representations in Layer~4 and 3 are of poorer quality.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figs/fig_layer_phase.pdf}
+\caption{\textbf{Left:} accuracy of linear probe per square and overall accuracy on boards of the chess-GPT subject (size 25.7M) in comparison with lower bound scores of random, majority class, and label shuffled models. Highlighted dial layers 3, 4, 5. \textbf{Right:} Precision scores per move range on claims. Precision on later moves is higher compared to baseline score with a constant start.}
+\label{fig:layer_phase}
+\end{figure}
+
+\subsection{Data, Subject, and Contamination Protocol}
+
+We extract 512-d residual vectors on the ``\texttt{.}'' tokens of 2,000 games of Karvonen's \texttt{lichess\_100mb} corpus~\cite{karvonen}, resulting in 71,495 White-to-move vectors for all 8 layers. Following Lec~2's split procedure, we perform a strict game split of 70/15/15 resulting in 50,205 training, 10,807 validation, and 10,483 test vectors. We deterministically split the validation set into \texttt{val-cal}, to optimize layer and ridge penalty parameters, and \texttt{val-tau}, to determine decision threshold. During testing we use games that were not involved in probe training, parameter estimation or model selection. For final score we evaluate a randomly selected set of 2,000 positions with seed~0, and compute 95\% bootstrap confidence intervals based on 1,000 resamples stratified on the games.
+
+\subsection{Dual-Probe Instruments and Error Taxonomy}
+
+To separate subject errors from readout failures, we use closed-form L2-regularized ridge regression ($512 \to 64 \times 13$, Lec~3) on the train activations. Layer~5 attains 96.2\% [96.0, 96.4] per-square accuracy (30.5\% exact, 90.5\% for squares occupied). It surpasses the 67.8\% floor of the majority class, 67.6\% shuffled label control, and 77.9\% floor of random initialization, input leakage. Layers~4 and 3 reach 87.1\% and 82.4\% accuracy respectively. Ridge MSE loss function pushes sparse squares in the endgame to the majority class representation of blank squares. Consequently, our ridge probe is exact for only 29.0\% of the 2,000 boards in the test draw compared to 35.0\% for the 0.5B verbalizer. Loss functions with cross-entropy avoid such shrinkage as demonstrated in Lecture~10. Using Karvonen's 20k CE linear probe~\cite{karvonen} with our ridge probe on Layer~5 activations removes this shrinkage of the instrument (98.8\% accuracy on a per square level, 60.9\% exact). We categorise false claims made by the verbalizer into four cells. Claims in `\emph{verbalizer-side (probe right)}' are where the probe is in agreement with the true piece on the board while the verbalizer is wrong. Claims in `\emph{inherited (both wrong)}' refer to a situation where the probe and the verbalizer both suggest the same incorrect piece. In `\emph{both wrong, different}', different pieces are named by the probe and the verbalizer, and in `\emph{caption beats probe}' the verbalizer is right while the probe is wrong. Because a nonlinear feature on the board could sit outside any linear probe, verbalizer-side errors mean losses of linearly decodable state.
+
+\subsection{Caption Register, NLA Architectures, RL and Test-Time Reranking}
+
+\textbf{Closed caption register.} Captions used were of the form \texttt{White to move. White: K g1, ... pawns a2 ... Material: level.} This fixed format was 100\% correctly parseable. Board state predictions from the claims output was checked against the true board state 5,000 times for exactness. In Section~\ref{sec:questions}, for each prediction the subject's play, predicted to legal SAN format 99.8\% of the time, and the board position scored by Stockfish~17.1 to depth~12 was appended to the true board representation. In addition, one of the learned query tokens (\texttt{all}, \texttt{board}, \texttt{move}, \texttt{eval}) was prepended to the activation prefix.
+
+\textbf{Verbalizer, scale ladder and ablations.} Our baseline verbalizer uses Qwen2.5-\{0.5, 1.5, 3, 7\}B-Instruct with LoRA ($r = 32, \alpha = 64$ on attention and MLP projections, Lec~16--17, Tut~8) with input fed by a linear projector $P : \mathbb{R}^{512} \to \mathbb{R}^{16 \times d_{\text{model}}}$ where $d_{\text{model}}$ is the model's layer size and there are $K = 16$ soft tokens for $z$-normalized activations.
+
+We use EOS as the last token prior to right padding and update \texttt{OneCycleLR} on each step of the optimizer. Our \texttt{nla\_improved} replaces $P$ with a 2-layer GELU MLP ($512 \to 2048 \to 32 \cdot d_{\text{model}}$) with tokens normalized with the LM's RMS. This version is full fine-tuned for 3 epochs with 0.5B and 1.5B parameters. We conduct three single factor 0.5B parameter ablations as \texttt{clean50k\_3ep} (3 epoch LoRA), \texttt{clean50k\_mlp\_k32} (1 epoch LoRA with MLP, $K=32$), and \texttt{clean50k\_fullft\_1ep} (1 epoch full fine-tune with linear $P$).
+
+\textbf{Reconstructor, frozen RL, and alternating joint RL.} Our baseline reconstructor (\texttt{ar\_sft}) is Qwen2.5-0.5B, LoRA, last-token pooling, linear head, and has val FVE of 0.683.
+
+Our better reconstructor (\texttt{ar\_improved}) takes the average over non-pad tokens with masked pooling and uses a 2 layer MLP head with GELU activations. This model is trained for 3 epochs. In the first of the two RL settings, we use 800 steps of GRPO ($G=8, \beta_{\text{KL}}=0.02$, with reward based on negative mean squared error of the reconstructed $z$-normalized activation minus the indicator function for un-parseable strings). We also run a variant of this method, Dr.\ GRPO, which omits the standard deviation normalization within groups, as well as a continuation baseline. For the second RL setting, \texttt{ar\_improved} is updated with AdamW with respect to mean squared error, using the captions produced by Dr.\ GRPO clipped to the first complete caption ($\text{lr}_{\text{head}}=2\times 10^{-4}, \text{lr}_{\text{LM}}=2\times 10^{-5}$), evaluated against both the co-adapted reconstructor and the fixed \texttt{ar\_improved}.
+
+\textbf{Best-of-8 reranking.} In best-of-8 reranking at test time, we sample 8 captions at $T=0.7$, clip each to the first complete caption, and pick $\arg\min_t \|\text{Recon}(t) - z\|^2$, penalizing invalid strings. No labels or probe predictions are used during test time.
+
+\textbf{Implementation details.} Baseline runs 0.5B, 1.5B and 7B (PRO~6000) was run for 1 epoch on 50,205 rows ($\text{bs}=8, \text{accum}=1, \text{lr}_P=10^{-3}, \text{lr}_{\text{LM}}=10^{-4}$, total $\text{steps}=6,276$). Baseline 3B was run with $\text{bs}=4$ and $\text{accum}=2$ with gradient checkpointing. Improved 0.5B run used $\text{bs}=16$ and $\text{accum}=2$ with 3 epochs of training ($\text{lr}_{\text{LM}}=5\times 10^{-5}$). Improved 1.5B run used $\text{bs}=8, \text{accum}=4$ with gradient checkpointing and $\text{lr}_{\text{LM}}=3\times 10^{-5}$. All RL runs ran for 800 steps ($\text{bs}=4, G=8$). Selection of checkpoints was based on validation round trip FVE (512 random validation rows).
+
+\section{Experiments}
+
+\subsection{Board Truthfulness, Phase Dependence and Moved-Piece F1 (Q1)}
+
+\begin{table}[t]
+\centering
+\caption{Primary evaluation results on 2000 unseen test positions. Group confidence intervals are based on bootstrap clustering on a 95\% confidence level. Scores are calculated for only the squares different from the initial position for Moved-piece F1.}
+\label{tab:main}
+\small
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{lccccc}
+\toprule
+Arm / Reference & Precision $\uparrow$ & Recall $\uparrow$ & Moved-Piece F1 $\uparrow$ & Board Exact $\uparrow$ & Mat.\ Acc.\ $\uparrow$ \\
+\midrule
+Constant start position & 37.9\% & 52.2\% & --- & 3.4\% & 39.7\% \\
+Ridge probe caption (96.2\% sq) & 96.9\% & 90.0\% & --- & 29.0\% & 36.7\% \\
+\midrule
+\texttt{clean50k} (0.5B LoRA, 1 ep) & 90.7\% [90.0, 91.4] & 90.3\% & 83.5\% [82.5, 84.6] & 35.0\% [32.4, 37.5] & 65.7\% \\
+\texttt{clean50k\_1p5b} (1.5B LoRA, 1 ep) & 90.9\% [90.3, 91.6] & 90.4\% & 83.8\% [83.0, 84.8] & 34.4\% [32.0, 36.7] & 69.8\% \\
+\texttt{clean50k\_3b} (3B LoRA, 1 ep) & 91.9\% [91.3, 92.5] & 91.6\% & 85.5\% [84.6, 86.5] & 37.0\% [34.4, 39.7] & 72.3\% \\
+\texttt{clean50k\_7b} (7B LoRA, 1 ep) & 91.9\% [91.3, 92.6] & 91.8\% & 85.8\% [84.8, 86.8] & 39.5\% [36.7, 42.1] & 73.4\% \\
+\texttt{clean50k\_l4} (0.5B, Layer-4 dial) & 72.2\% [71.0, 73.5] & 71.6\% & 53.6\% [52.5, 54.8] & 8.5\% [7.4, 9.7] & 65.0\% \\
+\texttt{clean50k\_l3} (0.5B, Layer-3 dial) & 64.7\% [63.2, 66.2] & 64.6\% & 42.3\% [41.1, 43.6] & 9.8\% [8.6, 11.3] & 50.9\% \\
+\midrule
+\texttt{clean50k} + Best-of-8 RT rerank & 92.8\% [92.3, 93.4] & 92.5\% & 87.4\% [86.5, 88.3] & 40.8\% [38.1, 43.4] & 65.6\% \\
+\texttt{nla\_improved} (0.5B MLP, $K{=}32$, FT, 3 ep) & 93.7\% [93.2, 94.2] & 93.3\% & 88.8\% [88.0, 89.6] & 43.5\% [40.8, 46.0] & 75.7\% \\
+\texttt{nla\_improved\_1p5b} (1.5B MLP, $K{=}32$, FT, 3 ep) & 93.6\% [93.1, 94.2] & 93.1\% & 88.4\% [87.6, 89.2] & 43.6\% [40.8, 46.2] & 75.0\% \\
+\rowcolor{bestbg} \texttt{nla\_improved} + Best-of-8 RT rerank & \textbf{95.2\%} [94.8, 95.6] & \textbf{94.9\%} & \textbf{91.5\%} [90.8, 92.2] & \textbf{51.2\%} [48.6, 54.0] & 78.1\% \\
+\rowcolor{bestbg} \texttt{nla\_improved\_1p5b} + Best-of-8 RT rerank & \textbf{95.2\%} [94.7, 95.6] & 94.7\% & 91.4\% [90.6, 92.1] & 51.1\% [48.3, 54.0] & \textbf{78.4\%} \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+Cleanly trained, the 0.5B supervised activation verbalizer reads chess activations well (Table~\ref{tab:main}). Token accuracy was 98.3\%, claim precision and recall was 90.7\% and 90.3\% respectively. F1 score on squares differing from the starting board (moved-piece F1) was 83.5\%. Exact board match was 35.0\% on \texttt{clean50k} (and 51.2\% on \texttt{nla\_improved} + Best-of-8), higher than the MSE-shrunk ridge probe (29.0\% exact, 96.9\% caption precision) though still trailing Karvonen's 20k CE linear probe (60.9\% exact, 98.8\% per-square). Material classification accuracy on \texttt{clean50k} was 65.7\% compared to 36.7\% for the ridge probe.
+
+Precision also varies depending on the stage of the game (Figure~\ref{fig:layer_phase}, right). On average, early on (moves 1--4) precision is high, as the constant start board gets a 94.2\% precision, while \texttt{clean50k} gets 99.96\% precision (+5.8~pp). By moves 10--20 precision of the constant start board drops to 40.7\%, and is only 6.5\% on moves 35--60. \texttt{clean50k} retains high precision of 76.4\% on moves 35--60 (+70.0~pp increase, and +49.4~pp increase averaged across the entire game, +54.8~pp with \texttt{nla\_improved\_1p5b} + Best-of-8).
+
+\subsection{Error Anatomy, Qualitative Examples, and 3-Point Attribution Dial (Q2)}
+
+Errors, spatially speaking, can be thought of as close misses rather than creations. Of the 4,306 false \texttt{clean50k} claims, 95.6\% mention a piece existing on the board and 4.4\% invent a non-existing piece type. The mean Chebyshev distance from the nearest existing piece of the same type is 1.78 squares (median 1.0, 57.9\% within 1 square) compared to 2.92 squares of Chebyshev distance on random non-truth square (2.87 of random unoccupied square). In Table~\ref{tab:examples} are examples of test positions from 0.5B \texttt{nla\_improved}.
+
+\begin{table}[t]
+\centering
+\caption{Predictions from \texttt{nla\_improved} (0.5B) for a selection of test examples. Input move sequences are not used; predictions are based only on the activation on Layer~5.}
+\label{tab:examples}
+\small
+\begin{tabular}{>{\raggedright\arraybackslash}p{2.6cm}>{\raggedright\arraybackslash}p{5.8cm}>{\raggedright\arraybackslash}p{6.2cm}}
+\toprule
+Case (Game / Move) & Ground-Truth Board & Verbalizer Output \& Attribution \\
+\midrule
+Exact late game (G127129, m51, 13 pcs) & White: K f3, B e2, pawns a4 b5 g3 h4. Black: K d7, B b6, pawns a7 e3 f5 g5 h6. Mat: black +1. & The system made 13 correct predictions regarding pieces and material balance (13/13). \\
+Almost exact (G144112, m49, 11 pieces) & White: K g1, Q f8, N \textbf{f1}, pawns d5 e6 g3. Black: K a7, Q h5, B e4, pawns a6 b7. Mat: white +1. & Predictions are correct except for N f1, which is predicted as \textbf{N e2}. The released CE probe predicts \texttt{e2} and \texttt{f1} correctly (and predicts \texttt{K g1} and \texttt{a6} incorrectly on other squares). Thus, the mistake is in the verbalizer. \\
+Best-of-8 correction (G74427, m40, 9 pieces) & White: K g1, Q f3, pawns a4 e5 g3. Black: K e6, R c2, \textbf{N d5}, pawns g7. Mat: white +3. & The greedy \texttt{nla\_improved} model predicts \textbf{B d5}. Best-of-8 model correctly predicts \textbf{N d5} making the board representation correct. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figs/fig_scale_attr.pdf}
+\caption{\textbf{Left:} Attribution of false claims across the 96.2\% L5 ridge probe, 98.8\% L5 CE probe, and the Layer-4 (87.1\%) and Layer-3 (82.4\%) dials. \textbf{Right:} Backbone scale (0.5B--7B at 1-epoch LoRA) versus 3-epoch training, \texttt{nla\_improved} (0.5B and 1.5B), and Best-of-8 reranking.}
+\label{fig:scale_attr}
+\end{figure}
+
+\textbf{Dual-probe attribution and L3--L5 subject dial.} The left side of Figure~\ref{fig:scale_attr} groups the false claims according to agreement between probes. Against our 96.2\% ridge probe, verbalizer-side errors in \texttt{clean50k} account for 81.1\% [79.7, 82.4] of errors, and errors where the ridge probe is also wrong account for 18.9\% [17.6, 20.3] of errors. In 2,492 claims the ridge probe is more wrong than \texttt{clean50k}. Using the 98.8\% CE probe on \textbf{92.3\%} [91.3, 93.3] of claims errors can be attributed to square positions of subjects on which the subject is linear, with only \textbf{7.7\%} shared with the probe (and 423 caption-beats-probe claims).
+
+Stepping down from Layer~5 (96.2\% probe) to Layer~4 (87.1\%) to Layer~3 (82.4\%) tests our attribution metric. Precision of verbalizer captioning model decreases as: 90.7\% $\to$ 72.2\% $\to$ 64.7\%, Moved Piece F1 decreases as: 83.5\% $\to$ 53.6\% $\to$ 42.3\%, and the proportion of errors where the ridge probe was incorrect increases as: 18.9\% [17.6, 20.3] $\to$ 25.5\% [24.4, 26.5] $\to$ 30.0\% [29.0, 31.1]. Real degradation of the subject model is captured by our attribution metric.
+
+\subsection{Backbone Scale, Single-Factor Ablations, and Probe Distillation (Q3)}
+
+At a fixed 1-epoch LoRA-$r = 32$ budget across 50,205 rows (Table~\ref{tab:main}, Figure~\ref{fig:scale_attr} right), 1-epoch precision plateaus by 3B: the 0.5B model matches 1.5B ($\Delta P = +0.22$~pp $[-0.13, +0.53]$, $\Delta\text{mvF1} = +0.33$~pp $[-0.25, +0.89]$), 3B rises to 91.9\% precision / 37.0\% exact ($\Delta P = +1.17$~pp $[+0.85, +1.47]$), and 7B adds no precision ($\Delta P = +0.06$~pp $[-0.23, +0.32]$ vs.\ 3B, $\Delta\text{mvF1} = +0.32$~pp $[-0.18, +0.82]$) while reaching 39.5\% exact ($\Delta +2.40$~pp $[+0.87, +3.94]$). Rather than ruling out scale benefits in general, the ablation below shows that 1-epoch LoRA undertrained.
+
+\begin{table}[t]
+\centering
+\caption{Single-factor ablations of \texttt{nla\_improved} on 50,205 training rows (2,000 test positions), with paired game-clustered 95\% CIs relative to \texttt{clean50k}.}
+\label{tab:ablation}
+\small
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{lccccc}
+\toprule
+Arm (change vs.\ \texttt{clean50k} baseline) & Precision & $\Delta P$ vs.\ \texttt{clean50k} & Moved-Piece F1 & Board Exact & Mat.\ Acc.\ \\
+\midrule
+\texttt{clean50k} (0.5B, Lin $P, K{=}16$, LoRA, 1 ep) & 90.7\% & --- & 83.5\% & 35.0\% & 65.7\% \\
+\texttt{clean50k\_fullft\_1ep} (+Full FT, 1 ep) & 89.3\% & $-1.36$ $[-1.70, -1.05]$ & 81.5\% & 30.7\% & 66.0\% \\
+\texttt{clean50k\_mlp\_k32} (+MLP+RMSNorm, $K{=}32$, 1 ep) & 91.3\% & $+0.58$ $[+0.19, +0.94]$ & 84.5\% & 36.0\% & 65.0\% \\
+\texttt{clean50k\_3ep} (+3 epochs, Lin $P, K{=}16$, LoRA) & 92.9\% & $+2.15$ $[+1.78, +2.51]$ & 87.4\% & 41.1\% & 72.0\% \\
+\texttt{nla\_improved} (0.5B, all combined) & \textbf{93.7\%} & $\mathbf{+2.98}$ $[+2.59, +3.40]$ & \textbf{88.8\%} & 43.5\% & \textbf{75.7\%} \\
+\texttt{nla\_improved\_1p5b} (1.5B, all combined) & 93.6\% & ($-0.05$ vs.\ 0.5B imp.) & 88.4\% & \textbf{43.6\%} & 75.0\% \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+What is responsible for \texttt{nla\_improved} improvement is shown with single factor ablation experiments on 0.5B (Table~\ref{tab:ablation}). Model with 1 epoch of full training on $\text{lr}_{\text{LM}} = 5 \times 10^{-5}$ (\texttt{clean50k\_fullft\_1ep}) underfits (Lec~8 optimization budget), decreasing precision to 89.3\% ($-1.36$~pp $[-1.70, -1.05]$). Model \texttt{clean50k\_mlp\_k32} (MLP+RMSNorm projector and $K = 32$) improves precision by $+0.58$~pp $[+0.19, +0.94]$. Model \texttt{clean50k\_3ep} trained for 3 epochs with linear $P$ and LoRA surpasses the other single factors and improves precision by $+2.15$~pp $[+1.78, +2.51]$ (to 92.9\%) and increases the number of exact boards to 41.1\% ($+6.10$~pp $[+4.24, +7.88]$), which is higher than the 1 epoch 7B model. \texttt{nla\_improved} which consists of all three of these improvements, results in an increase of $+0.83$~pp $[+0.50, +1.17]$ precision and an increase of $+2.35$~pp exactness with respect to \texttt{clean50k\_3ep}. When this recipe is applied to 1.5B (\texttt{nla\_improved\_1p5b}) the precision difference with 0.5B is not significant ($\Delta P = -0.05$~pp $[-0.33, +0.25]$, Best-of-8: $\Delta P = -0.03$~pp $[-0.28, +0.22]$). Thus, at a 1-epoch LoRA budget, undertraining---rather than backbone capacity up to 7B---limited performance; whether 3-epoch full fine-tuning benefits 3B/7B or transfers beyond this closed 64-square grammar remains untested.
+
+Probe distillation is subject to teacher MSE blank bias. Training on ridge probe captions (\texttt{clean\_distill}) instead of ground truth (\texttt{clean\_gt24}) on the clean 24k dataset results in 87.8\% precision / 81.9\% recall (18.2\% exact, 32.1\% material), compared to 83.5\% / 82.9\% precision / recall (18.6\% exact, 51.9\% material) on \texttt{clean\_gt24} ($\Delta P = +4.37$~pp $[+3.89, +4.91]$). Omitting ambiguous pieces in the end game results in a conservative student with lower recall and material balance, and both students fail to achieve precision comparable to the teacher's (96.9\%).
+
+\subsection{Round-Trip Fidelity vs.\ State Truth, Joint/Frozen RL, and Best-of-8 (Q4)}
+
+\begin{table}[t]
+\centering
+\caption{Round-trip reconstruction fidelity (FVE) versus probe-decoded board accuracy on rebuilt activations (2,000 test positions). Occupied-square agreement measures agreement with the direct probe on squares occupied in either board.}
+\label{tab:recon}
+\small
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{lccccc}
+\toprule
+Text / Readout Source & Reconstructor & RT FVE $\uparrow$ & Sq Acc.\ $\uparrow$ & Occ.\ Sq Acc.\ $\uparrow$ & Direct Agree (Occ.) $\uparrow$ \\
+\midrule
+Direct probe on true $x$ (ceiling) & --- & --- & 96.0\% & 90.0\% & 100.0\% \\
+One-hot linear ridge of truth board & --- & 0.531 & \textbf{96.5\%} & \textbf{90.5\%} & --- \\
+\midrule
+Truth caption (oracle text) & \texttt{ar\_sft} (last-tok) & 0.671 & 95.0\% & 87.2\% & 90.9\% \\
+Probe-written caption & \texttt{ar\_sft} (last-tok) & 0.561 & 94.5\% & 86.1\% & 94.6\% \\
+\texttt{clean50k} verbalizer caption & \texttt{ar\_sft} (last-tok) & 0.618 & 92.7\% & 83.3\% & 85.9\% \\
+\texttt{clean50k\_7b} verbalizer caption & \texttt{ar\_sft} (last-tok) & 0.628 & 93.0\% & 84.0\% & 86.8\% \\
+\midrule
+Truth caption (oracle text) & \texttt{ar\_improved} (mean) & \textbf{0.708} & 94.9\% & 86.8\% & 91.2\% \\
+\texttt{nla\_improved} (0.5B) caption & \texttt{ar\_improved} (mean) & 0.672 & 93.5\% & 84.6\% & 88.2\% \\
+\texttt{nla\_improved\_1p5b} caption & \texttt{ar\_improved} (mean) & 0.671 & 93.4\% & 84.4\% & 87.8\% \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\textbf{FVE fails to measure state truth, even for oracle texts.} Round-trip FVE is not a reliable metric for measuring truth (Lec~10 loss-metric mismatch; Table~\ref{tab:recon}, Figure~\ref{fig:fve_rl} left). The one-hot board ridge achieves better reconstruction accuracy on true boards (96.5\% square accuracy, 90.5\% occupied square accuracy, 25.9\% exact reconstruction) compared to reconstruction from oracle truth captions using \texttt{ar\_sft} (95.0\% square accuracy, 87.2\% occupied square accuracy, 21.8\% exact reconstruction). However, truth captions are evaluated as having a higher FVE (0.671 vs.\ 0.531) as the high variance activation directions on non-board parts of $x$ inflate the activation MSE. As an implementation pitfall of our baseline reconstructor's last-token pooling (\texttt{ar\_sft}), deleting the trailing period of a caption drops FVE from 0.700 to $-0.266$ and repeating the caption drops it to $-1.957$ (on 16 tested positions); switching to masked mean pooling in \texttt{ar\_improved} raises oracle-caption FVE to 0.708 and removes the sensitivity to period removal (0.741 vs.\ 0.740) and repetition (0.614).
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figs/fig_fve_rl.pdf}
+\caption{\textbf{Left:} Round-trip FVE versus rebuilt occupied-square board accuracy, showing FVE ranking \texttt{ar\_sft} above the higher-accuracy one-hot ridge board predictions, the pooling fragility on the last-token \texttt{ar\_sft} reconstructor when stripping the trailing period, and private-code drift under joint co-adaptation. \textbf{Right:} Exact full-board accuracy (with 95\% CIs) across RL arms and Best-of-8 test-time reranking.}
+\label{fig:fve_rl}
+\end{figure}
+
+\begin{table}[t]
+\centering
+\caption{Frozen-reconstructor and alternating joint round-trip RL (800 steps) vs.\ supervised continuation and Best-of-8 reranking (2,000 test positions). For \texttt{warm5k\_joint}, RT FVE is reported against the fixed \texttt{ar\_improved} / co-adapted reconstructor.}
+\label{tab:rl}
+\small
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{lccccc}
+\toprule
+Arm & Precision & Recall & Moved-Piece F1 & Board Exact & RT FVE \\
+\midrule
+\texttt{clean50k} (SFT start) & 90.7\% & 90.3\% & 83.5\% & 35.0\% & 0.618 \\
+\texttt{clean50k\_grpo} & 90.9\% & 90.2\% & 83.8\% & 31.1\% & 0.622 \\
+\texttt{clean50k\_drgrpo} (no std norm) & 90.9\% & 90.2\% & 84.0\% & 31.4\% & 0.620 \\
+\texttt{clean50k\_joint} (selects step~0 on val FVE) & 90.7\% & 90.3\% & 83.5\% & 35.0\% & 0.647 \\
+\texttt{clean50k} + Best-of-8 RT rerank & \textbf{92.8\%} & \textbf{92.5\%} & \textbf{87.4\%} & \textbf{40.8\%} & --- \\
+\midrule
+\texttt{warm5k} (weak SFT start) & 57.3\% & 58.7\% & 33.6\% & 5.3\% & 0.052 \\
+\texttt{warm5k\_drgrpo} (frozen recon) & 57.9\% & 53.5\% & 36.2\% & 2.2\% & 0.090 \\
+\texttt{warm5k\_joint} (alternating recon) & 58.6\% & 56.9\% & 34.9\% & 4.2\% & 0.119 / 0.345 \\
+\texttt{warm5k\_sft\_continue} & \textbf{59.8\%} & \textbf{60.1\%} & 35.9\% & \textbf{6.1\%} & 0.110 \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\textbf{RL is outperformed by simple search.} On \texttt{warm5k}, continuing SFT (Table~\ref{tab:rl}, Figure~\ref{fig:fve_rl} right) beats both frozen and joint alternating RL. GRPO on frozen reconstructor starting from \texttt{clean50k} doesn't improve precision ($\Delta P = +0.24$~pp $[-0.07, +0.58]$) but exactness drops from 35.0\% to 31.1\%; Dr.\ GRPO is equally ineffective ($\Delta P = +0.19$~pp $[-0.14, +0.52]$, exactness 31.4\%). Starting from \texttt{warm5k} (5,000 warm-up rows, 57.3\% precision, 0.052 FVE), Dr.\ GRPO on frozen reconstructor increases FVE to 0.090, but precision remains the same ($\Delta P = +0.61$~pp $[-0.04, +1.28]$), and recall (58.7\% to 53.5\%) and exactness (5.3\% to 2.2\%) both decrease.
+
+Failure mode of \texttt{warm5k\_joint} is very clear and similar to non-stationary drift of alternating networks of GANs of Lecture~20. FVE on validation data never gets higher than step~0 (0.656) on \texttt{clean50k\_joint} (ranging between 0.641 and 0.650 for steps 100 to 800), and so step~0 is selected. On \texttt{warm5k\_joint}, training of reconstructor increases self-estimated FVE up to \textbf{0.345} (compared to 0.119 with \texttt{ar\_improved}). However, \textbf{FVE of the self-adapted reconstructor on 100\% oracle truth captions decreases from 0.708 to 0.473} (with reconstructed board square accuracy decreasing from 94.9\% to 84.3\%). This is private-code drift. Verbalizer and reconstructors create a shared shorthand that increases FVE at the expense of recall ($58.7\% \to 56.9\%$) and exactness ($5.3\% \to 4.2\%$). This results in lower precision than \texttt{warm5k\_sft\_continue} by $-1.25$~pp $[-1.76, -0.76]$ and lower exactness by $-1.95$~pp $[-2.61, -1.29]$.
+
+\begin{table}[t]
+\centering
+\caption{Best-of-8 sampling/aggregation controls on \texttt{seed=0} (top, $n{=}2{,}000$) and disjoint fresh test draw \texttt{seed=1} excluding \texttt{seed=0} (bottom, $n{=}2{,}000$ from the remaining 8,483 held-out test vectors). Every Best-of-8 vs.\ \texttt{random-of-8} and \texttt{majority-of-8} paired 95\% CI is strictly positive.}
+\label{tab:bo8_controls}
+\small
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{llccccc}
+\toprule
+Arm / Split & Selector ($N{=}8$ at $T{=}0.7$) & Precision $\uparrow$ & Moved-Piece F1 $\uparrow$ & Board Exact $\uparrow$ & Mat.\ Acc.\ $\uparrow$ & Oracle Ex.\ Cap. \\
+\midrule
+\texttt{clean50k} (\texttt{seed=0}) & Greedy / \texttt{random-of-8} & 90.7\% / 89.4\% & 83.5\% / 81.3\% & 35.0\% / 30.6\% & 65.7\% / 62.4\% & --- \\
+ & Per-square \texttt{majority-of-8} & 92.4\% & 85.0\% & 33.5\% & 57.2\% & 22.9\% \\
+ & \textbf{Best-of-8 (RT recon)} & \textbf{92.8\%} & \textbf{87.4\%} & \textbf{40.8\%} & \textbf{65.6\%} & \textbf{79.5\%} \\
+ & \texttt{oracle-of-8} (upper bound) & 94.0\% & 89.2\% & 43.5\% & 69.9\% & 100\% \\
+\midrule
+\texttt{nla\_improved} 0.5B (\texttt{seed=0}) & Greedy / \texttt{random-of-8} & 93.7\% / 93.4\% & 88.8\% / 88.3\% & 43.5\% / 42.5\% & 75.7\% / 73.9\% & --- \\
+ & Per-square \texttt{majority-of-8} & 94.2\% & 89.3\% & 43.2\% & 69.1\% & 6.4\% \\
+\rowcolor{bestbg}  & \textbf{Best-of-8 (RT recon)} & \textbf{95.2\%} & \textbf{91.5\%} & \textbf{51.2\%} & \textbf{78.1\%} & \textbf{80.4\%} \\
+ & \texttt{oracle-of-8} (upper bound) & 95.9\% & 92.4\% & 53.4\% & 80.4\% & 100\% \\
+\midrule
+\texttt{nla\_improved\_1p5b} (\texttt{seed=0}) & Greedy / \texttt{random-of-8} & 93.6\% / 93.2\% & 88.4\% / 87.6\% & 43.6\% / 42.0\% & 75.1\% / 74.6\% & --- \\
+ & Per-square \texttt{majority-of-8} & 94.2\% & 89.0\% & 43.5\% & 67.6\% & 13.2\% \\
+ & \textbf{Best-of-8 (RT recon)} & \textbf{95.2\%} & \textbf{91.4\%} & \textbf{51.1\%} & \textbf{78.4\%} & \textbf{83.1\%} \\
+ & \texttt{oracle-of-8} (upper bound) & 95.9\% & 92.4\% & 53.0\% & 80.6\% & 100\% \\
+\midrule
+\texttt{clean50k} (fresh 2k) & Greedy & 91.1\% [90.4, 91.8] & 84.4\% & 35.5\% [32.8, 38.2] & 67.3\% & --- \\
+\texttt{nla\_improved} 0.5B (fresh 2k) & Greedy & 94.0\% [93.4, 94.4] & 89.3\% & 46.1\% [43.3, 49.0] & 77.8\% & --- \\
+\rowcolor{bestbg} \texttt{nla\_improved} 0.5B (fresh 2k) & \textbf{Best-of-8} (rand / maj / orac) & \textbf{95.4\%} (93.5/94.5/96.1) & \textbf{91.9\%} & \textbf{52.7\%} (44.5/46.1/55.6) & \textbf{79.7\%} & \textbf{74.0\%} \\
+\texttt{nla\_improved\_1p5b} (fresh 2k) & \textbf{Best-of-8} (rand / maj / orac) & \textbf{95.3\%} (93.4/94.5/96.0) & \textbf{91.5\%} & \textbf{51.1\%} (43.0/45.0/53.4) & \textbf{79.5\%} & \textbf{77.5\%} \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\textbf{Best-of-8 controls and disjoint fresh-test validation.} Best-of-8 on \texttt{clean50k} with a frozen reconstructor increases precision by $+2.14$~pp $[+1.92, +2.38]$ ($+5.80$~pp exactness) and lifts \texttt{nla\_improved} precision to 95.2\% ($+1.51$~pp $[+1.32, +1.69]$ precision, $+7.80$~pp exactness). Controlled against the exact same 8 sampled candidates (Table~\ref{tab:bo8_controls}), this gain comes from the reconstructor's ranking rather than $T=0.7$ sampling or square-level aggregation: \texttt{random-of-8} drops below greedy on every arm ($-1.0$ to $-4.5$~pp exactness), and per-square \texttt{majority-vote-of-8} raises precision slightly ($+0.5$ to $+1.7$~pp) while failing to improve exact boards ($-1.5$ to $-0.2$~pp vs.\ greedy) and lowering material accuracy ($-6.7$ to $-8.5$~pp). Mechanistically, when a displaced piece splits votes across adjacent squares, \texttt{BLANK} wins on both squares (under-claiming rises from 14.8\% to 20.5\% on \texttt{nla\_improved} and 17.9\% to 33.8\% on \texttt{clean50k}), breaking whole-board coherence. Round-trip Best-of-8 beats \texttt{random-of-8} by $+8.80$~pp $[+7.39, +10.21]$ exact ($+1.79$~pp $[+1.59, +1.99]$ precision) and \texttt{majority-of-8} by $+8.10$~pp $[+6.65, +9.54]$ exact ($+1.00$~pp $[+0.84, +1.15]$ precision) on \texttt{nla\_improved} (with matching $+7.30$ to $+10.25$~pp exact gains on \texttt{clean50k} and \texttt{nla\_improved\_1p5b}), capturing \textbf{79.5\%--83.1\%} of \texttt{oracle-of-8} exact-board headroom over \texttt{random-of-8} without labels. Re-evaluating on a strictly disjoint fresh draw of 2,000 held-out test positions (\texttt{seed=1}, zero position overlap with \texttt{seed=0}, 296 test games) confirms every headline effect with no selection degradation: \texttt{nla\_improved} beats \texttt{clean50k} by $+2.85$~pp $[+2.49, +3.21]$ precision ($+10.55$~pp exact), Best-of-8 lifts 0.5B to \textbf{95.4\%} $[94.9, 95.8]$ precision and \textbf{52.7\%} $[49.8, 55.7]$ exact ($+6.65$~pp $[+5.36, +7.92]$ over greedy; 74.0\% of oracle headroom), and 1.5B remains statistically tied with 0.5B ($-0.14$~pp $[-0.36, +0.11]$ precision; $-1.65$~pp $[-3.45, +0.20]$ exact), while Karvonen's CE probe stays at 98.7\% precision / 60.0\% exact.
+
+\subsection{Multi-Question Readout: Subject Next-Move and Stockfish Evaluation}\label{sec:questions}
+
+\begin{table}[t]
+\centering
+\caption{Clean 24k question-token results (2,000 test positions) alongside linear probe gate accuracies.}
+\label{tab:questions}
+\small
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{lccccc}
+\toprule
+Arm / Gate & Board Prec.\ & Board Exact & Move Exact (Dest / Piece) & Eval Acc.\ \\
+\midrule
+Constant / majority baseline & 37.9\% & 3.4\% & 3.8\% (--- / ---) & 36.8\% \\
+Board-only linear ridge gate & --- & --- & --- (25.2\% / 43.0\%) & 60.0\% \\
+Linear probe gate (L5 / L7) & 96.2\% / 94.1\% & --- & --- (38.3\% / 64.6\% vs.\ 49.0\% / 78.0\%) & 64.6\% / 62.7\% \\
+\midrule
+\texttt{clean\_q\_v2\_ctrl} (L5, board only) & 86.7\% & 23.1\% & --- & --- \\
+\texttt{clean\_q\_v2\_treat} (L5, all Qs) & 73.4\% & 11.2\% & 14.6\% (18.1\% / 53.2\%) & 61.9\% \\
+\texttt{clean\_q\_v2\_treat\_l7} (L7, fixed norm) & 58.5\% & 5.7\% & \textbf{21.6\%} (23.2\% / \textbf{84.7\%}) & 57.2\% \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+Multi-question prompting is used on the clean 24k dataset to trace the linear probe gates across layers (Table~\ref{tab:questions}). At Layer~5, the model performs worse with move and eval questions (73.4\% precision vs.\ 86.7\% baseline) because board captions are only trained in 70\% of steps. Accurate move predictions are 14.6\% and Stockfish evaluation (61.9\%) barely exceeds the board-only ridge gate (60.0\%). At Layer~7, with test activations and the fixed layer normalization, predictions of move and piece type are \textbf{21.6\%} (84.7\%) and precision of predicting board state is 58.5\%.
+
+\section{Engineering Audit: Bug Post-Mortems and Withdrawn Results}
+
+While auditing our pipeline pre-December we found five bugs which invalidates some of our previous runs. These have since been resolved in the code we are currently running, and we have removed the results from our old runs (Table~\ref{tab:withdrawn}):
+\begin{enumerate}
+    \item In the \texttt{train.py} script we placed EOS after the right padding token. This trained the model to generate repeating clauses at inference and caused the previous run on 50k to achieve only 67.0\% precision.
+    \item The LoRA adapters remained frozen in some RL runs as is the case by default in \texttt{PeftModel.from\_pretrained} (\texttt{model.py}, \texttt{rl.py}).
+    \item In the \texttt{rl.py} and \texttt{recon.py} files we used last-token pooling. Period-stripped reward caused \texttt{ar\_sft}'s captions to go off-distribution, resulting in a negative starting FVE ($-1.164$).
+    \item The use of normalization statistics and activation values of layer~5 in layer~7 caused a total collapse of layer~7 as seen in the scripts \texttt{make\_captions\_v2.py} and \texttt{verify\_v2.py}. Layer~5 mean $|x|$ was 0.235, whereas layer~7 was 0.610 (causing 38.8\% prec and 34\% parse). Layer~5 \texttt{test\_eval} values were also loaded in layer~7.
+    \item In \texttt{train.py} and \texttt{recon.py} we used the micro-batch optimizer schedule. Sizing \texttt{OneCycleLR} in micro-batches while stepping per optimizer step left \texttt{accum=4} runs unannealed near peak LR (Lec~9). This affected the 0.5B--7B ladder, among others.
+\end{enumerate}
+
+\begin{table}[t]
+\centering
+\caption{Withdrawn pre-fix results and their clean replacements.}
+\label{tab:withdrawn}
+\small
+\begin{tabular}{>{\raggedright\arraybackslash}p{4.1cm}>{\raggedright\arraybackslash}p{5.4cm}>{\raggedright\arraybackslash}p{5.2cm}}
+\toprule
+Withdrawn Result & Root Cause of Invalidity & Clean Replacement \\
+\midrule
+Original 50k headline (67.0\% prec) & 0.48 ep, EOS-after-pad, union-of-loops scoring & \texttt{clean50k}: 90.7\% [90.0, 91.4] \\
+Early 0.5B--7B ladder & Unannealed \texttt{OneCycleLR} ($\times 4$ \texttt{accum}) & \texttt{clean50k\_\{0.5,1.5,3,7\}b}: 90.7--91.9\% \\
+Early GRPO (starting FVE $-1.164$) & Period-stripped reward + frozen LoRA & \texttt{clean50k\_\{grpo,drgrpo,joint\}} / \texttt{warm5k\_*} \\
+Early Layer-7 question arm (38.8\%) & Layer-5 \texttt{norm\_stats.npz} + L5 \texttt{test\_eval.npz} & \texttt{clean\_q\_v2\_treat\_l7}: 58.5\% board, 21.6\% move \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Limitations}
+
+Six concrete limits bound what these experiments show:
+\begin{itemize}
+    \item \textbf{Supervised verbalizer vs.\ unsupervised NLA and probe ceiling.} Our strong board-readout scores (95.2\%--95.4\% precision, 51.2\%--52.7\% exact) come from supervised SFT on ground-truth board captions, not unsupervised round-trip training (the actual round-trip RL runs failed to improve truth). Moreover, our closed grammar expresses nothing beyond what a linear probe already decodes, and 51.2\%--52.7\% exactness still trails Karvonen's 20k CE probe (60.0\%--60.9\% exact, 96.9\%--97.2\% ridge-caption precision).
+    \item \textbf{Single training seed and residual test-game sharing.} While re-evaluating the headline arms on a strictly disjoint draw of 2,000 held-out test positions (\texttt{seed=1}, Table~\ref{tab:bo8_controls}) rules out test-position overfitting from scoring 24 arms on \texttt{seed=0}, those positions still come from the same 300 held-out test games, and our 95\% CIs capture test-sampling variance rather than training-seed variance across repeated SFT/RL runs---so 1--3~pp margins between close arms should be interpreted cautiously. Similarly, our Best-of-8 controls isolate per-square majority voting and \texttt{random-of-8}, leaving whole-caption exact-mode voting as a minor untested variant.
+    \item \textbf{Joint RL horizon.} Joint runs alternate Dr.\ GRPO and MSE for 800 steps after warm SFT, hitting private-code drift within 800 steps. End-to-end pretraining-scale joint NLA co-training~\cite{nla} with stronger regularizers sits outside what we tested.
+    \item \textbf{Hyperparameter grid.} We ablated \texttt{nla\_improved} components at 0.5B and checked parity at 1.5B, but we did not run 3-epoch full fine-tuning of 3B/7B or test models larger than 7B.
+    \item \textbf{Closed grammar.} Templated captions make claim parsing exact and easy for a 0.5B LM to saturate, leaving open-ended prose and general LLM representations untested.
+    \item \textbf{Linear probe ceiling and sampling.} Linear probes up to 98.8\% cannot rule out nonlinear features (so verbalizer errors mark losses of linearly decodable state). Harvested ``\texttt{.}'' positions are White-to-move only, Stockfish eval (61.9\%) fails to cleanly beat the board-only ridge gate (60.0\%), and Lichess test games may overlap Karvonen's subject pretraining (we measure activation readout, not game generalization).
+\end{itemize}
+
+\section{Conclusion}
+
+On Karvonen's 25.7M chess-GPT, round-trip consistency is far more effective as a test-time selector than as an RL training objective: frozen-reconstructor GRPO/Dr.\ GRPO and alternating joint RL trail continuing SFT and suffer private-code drift ($0.708 \to 0.473$ oracle-truth FVE), whereas test-time Best-of-8 reranking with the same frozen reconstructor lifts a 0.5B supervised activation verbalizer to 95.2\% [94.8, 95.6] claim precision, 91.5\% moved-piece F1, and 51.2\% [48.6, 54.0] exact boards without oracle access. Controlled against the same 8 candidates, Best-of-8 outperforms \texttt{random-of-8} by $+8.8$ to $+10.3$~pp exact boards and per-square \texttt{majority-vote-of-8} by $+7.3$ to $+8.1$~pp (capturing 79.5\%--83.1\% of \texttt{oracle-of-8} exact headroom), and all headline gains replicate on a disjoint fresh 2,000-position draw (95.4\% precision, 52.7\% exact). Baseline verbalizer errors are predominantly spatial near-misses (95.6\%) on linearly decodable squares (92.3\%, tracked monotonically by the L5$\to$L3 dial), 3-epoch training resolves 1-epoch LoRA undertraining, and round-trip FVE remains misaligned with board truth even on 100\% oracle captions.
+
+\section*{Appendix: ADR Deviations, Reproduction, and AI-Use Disclosure}
+
+\textbf{ADR~0001 deviations.} We did not train the from-scratch narrow verbalizer arm because Qwen2.5-0.5B passed the warm-start gate with 90.7\% precision, and trained on all 50,205 positions while using layer~3 and 4 as quality controls.
+
+\textbf{Reproducibility.} All the scripts for training and evaluation live in \path|exp/sft/| with portable Slurm manifests in \path|exp/sft/cluster/job{1..9}*.sbatch| and path config in \path|exp/paths.py|. For computing clustered CIs and paired differences we used \path|exp/sft/stats_eval.py|, saving to \path|exp/sft/runs/stats_summary.json|. Figures are generated by \path|exp/report/make_final_figs.py|, and \path|exp/report/slides/collect.py| fills \path|data.json|.
+
+\textbf{Statement of AI usage.} Per course policy, I confirm that I used AI assistants (Claude Code and Antigravity) to refactor experiment scripts (\path|exp/sft/*.py|), create Slurm jobs (\path|exp/sft/cluster/*.sbatch|), create matplotlib plots (\path|make_final_figs.py|), and edit the report. I completed the other aspects of the project (identifying the five bugs, running cluster jobs, checking numbers in JSON files).
+
+\begin{thebibliography}{99}\small
+\setlength{\itemsep}{0pt}
+\setlength{\parsep}{0pt}
+\setlength{\parskip}{0pt}
+\bibitem{nla} Fraser-Taliente, K., Kantamneni, S., Ong, E., et al. Natural Language Autoencoders Produce Unsupervised Explanations of LLM Activations. Transformer Circuits Thread, May 2026.
+\bibitem{dingeto} Dingeto, H. Train the Model, Not the Reader: Decodability Supervision for Verifiable Activation Explanations. arXiv:2607.20379, 2026.
+\bibitem{sekrst} \v{S}ekrst, K., Geld, B. Natural Language Autoencoders Identify Without Explaining. arXiv:2610.32691, 2026.
+\bibitem{denamganai} Denamgana\"{\i}, K. Y. On the Monitorability of Natural Language Autoencoders: Identification vs Discrimination. arXiv:2610.18727, 2026.
+\bibitem{karvonen} Karvonen, A. Emergent World Models and Latent Variable Estimation in Chess-Playing Language Models. COLM 2024, arXiv:2403.15498.
+\bibitem{li} Li, K., Hopkins, A.K., Bau, D., Vi\'egas, F., Pfister, H., Wattenberg, M. Emergent World Representations: Exploring a Sequence Model Trained on a Synthetic Task. ICLR 2023, arXiv:2210.13382.
+\bibitem{alain} Alain, G., Bengio, Y. Understanding Intermediate Layers Using Linear Classifier Probes. ICLR workshop 2017, arXiv:1610.01644.
+\bibitem{hewitt} Hewitt, J., Liang, P. Designing and Interpreting Probes with Control Tasks. EMNLP 2019.
+\bibitem{belinkov} Belinkov, Y. Probing Classifiers: Promises, Shortcomings, and Advances. Computational Linguistics 48(1), 2022.
+\bibitem{toshniwal} Toshniwal, S., Wiseman, S., Livescu, K., Gimpel, K. Chess as a Testbed for Language Model State Tracking. AAAI 2022, arXiv:2102.13249.
+\bibitem{bricken} Bricken, T., et al. Towards Monosemanticity: Decomposing Language Models with Dictionary Learning. Transformer Circuits Thread, 2023.
+\bibitem{ameisen} Ameisen, E., et al. Circuit Tracing: Revealing Computational Graphs in Language Models. Transformer Circuits Thread, 2025.
+\bibitem{deleeuw} DeLeeuw, C. Activation-verbalizer model card (Solshine/gemma-4-e2b-nla-L23-av-priordev-wd3-20k). HuggingFace, 2026.
+\bibitem{nlakth} mohamedibrahim26. nla-qwen-reimplementation: Natural Language Autoencoders on a Small Open Model. GitHub (\url{https://github.com/mohamedibrahim26/nla-qwen-reimplementation}), 2026.
+\end{thebibliography}
+
+\end{document}

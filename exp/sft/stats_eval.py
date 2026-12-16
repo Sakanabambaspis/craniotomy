@@ -246,9 +246,10 @@ def paired_delta_ci(rs_a, rs_b, B=1000, seed=0):
 
 
 def main():
+    here = os.path.dirname(os.path.abspath(__file__))
     ap = argparse.ArgumentParser()
-    ap.add_argument('--runs_dir', default='runs')
-    ap.add_argument('--out', default='runs/stats_summary.json')
+    ap.add_argument('--runs_dir', default=os.path.join(here, 'runs'))
+    ap.add_argument('--out', default=os.path.join(here, 'runs', 'stats_summary.json'))
     ap.add_argument('--boot', type=int, default=1000)
     ap.add_argument('--files', nargs='*', default=[])
     args = ap.parse_args()
@@ -299,7 +300,16 @@ def main():
         ('nla_improved_1p5b_claims_rerank8', 'nla_improved_1p5b'),
         ('nla_improved_1p5b_claims_rerank8', 'nla_improved_claims_rerank8'),
         ('nla_improved_claims_rerank8', 'nla_improved'),
+        ('nla_improved_claims_rerank8', 'nla_improved_claims_random_of_8'),
+        ('nla_improved_claims_rerank8', 'nla_improved_claims_majority_of_8'),
+        ('nla_improved_1p5b_claims_rerank8', 'nla_improved_1p5b_claims_random_of_8'),
+        ('nla_improved_1p5b_claims_rerank8', 'nla_improved_1p5b_claims_majority_of_8'),
         ('clean50k_claims_rerank8', 'clean50k'),
+        ('clean50k_claims_rerank8', 'clean50k_claims_random_of_8'),
+        ('clean50k_claims_rerank8', 'clean50k_claims_majority_of_8'),
+        ('nla_improved_claims_fresh2k', 'clean50k_claims_fresh2k'),
+        ('nla_improved_claims_fresh2k_rerank8', 'nla_improved_claims_fresh2k'),
+        ('nla_improved_1p5b_claims_fresh2k_rerank8', 'nla_improved_claims_fresh2k_rerank8'),
     ]
     paired = {}
     for a, b in pairs:

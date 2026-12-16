@@ -1,30 +1,40 @@
 # third-party reference code never leaves this machine
 repo/
 
-# discarded pilot (provenance retained locally only)
+# discarded pilot & old withdrawn runs (provenance retained locally only)
 exp/results/test120/
+exp/sft/runs/av_sft/
+exp/sft/runs/smoke*/
 
-# raw corpora + big harvest arrays (README commands regenerate them)
+# raw corpora, checkpoints, activations, and harvest arrays (README commands regenerate them)
 exp/data/
 exp/.venv/
+.venv/
+exp/sft/.venv
 exp/harvest60.pt
 exp/results/**/*.npy
-exp/results/run_randominit/games.pkl
-__pycache__/
-*.pyc
-.venv/
-exp/report/slides/node_modules/
-exp/report/slides/render/
-exp/report/slides/craniotomy-talk.pptx
+exp/results/**/*.npz
+exp/results/**/*.pt
+exp/results/**/games.pkl
 exp/results/logs/
-exp/report/slides/package-lock.json
-exp/report/slides/package.json
-exp/results/run2000/labels_*.npy
-exp/results/run2000/labels_*.npz
-exp/sft/sft_data_*/
+exp/sft/sft_data*/
 exp/sft/runs/*/claims*.jsonl
-exp/report/slides/rendered/
-exp/tools/
+exp/sft/qwen_download.log
 **/best*/
 **/final/
-exp/data/
+
+# python caches & local tools
+__pycache__/
+*.pyc
+exp/tools/
+
+# local slide build/recording intermediates & backup files
+exp/report/slides/node_modules/
+exp/report/slides/render/
+exp/report/slides/rendered/
+exp/report/slides/recording/
+exp/report/slides/craniotomy-talk.pptx
+exp/report/slides/package-lock.json
+exp/report/slides/package.json
+exp/report/*_backup.*
+mat.zip

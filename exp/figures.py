@@ -1,15 +1,19 @@
 """Figures for the mid-report. Reads metrics.json files only (never raw test data),
 so no test-set pass can happen here."""
 import json
+import os
 import sys
 import numpy as np
 import matplotlib
 matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 
-RUN = sys.argv[1] if len(sys.argv) > 1 else 'results/run2000'
-CTRL = sys.argv[2] if len(sys.argv) > 2 else 'results/run_randominit'
-OUT = sys.argv[3] if len(sys.argv) > 3 else 'report/figs'
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from paths import EXP_DIR, RESULTS_DIR
+
+RUN = sys.argv[1] if len(sys.argv) > 1 else str(RESULTS_DIR / 'run2000')
+CTRL = sys.argv[2] if len(sys.argv) > 2 else str(RESULTS_DIR / 'run_randominit')
+OUT = sys.argv[3] if len(sys.argv) > 3 else str(EXP_DIR / 'report' / 'figs')
 
 import os
 os.makedirs(OUT, exist_ok=True)

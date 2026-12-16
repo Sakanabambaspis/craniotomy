@@ -8,14 +8,16 @@ asked at every position. Test games are opened here once per checkpoint.
       most-common-training-move reference
   eval claim   (questions all, eval): bucket accuracy; constant majority reference
 """
-import argparse, json, os, re
+import argparse, json, os, re, sys
 import numpy as np
 import torch
 
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
 from model import Verbalizer, QWEN
 from caption_lib import caption_to_claims, board_to_caption, BLANK, MAT_RE
 
-RUN = '../results/run2000'
+RUN = os.environ.get('CRANIOTOMY_RUN', os.path.normpath(os.path.join(HERE, '..', 'results', 'run2000')))
 MOVE_BINS = [(1, 4), (4, 10), (10, 20), (20, 35), (35, 60), (60, 10**9)]
 START = np.array([10, 8, 9, 11, 12, 9, 8, 10] + [7] * 8 + [BLANK] * 32 + [5] * 8
                  + [2, 4, 3, 1, 0, 3, 4, 2])

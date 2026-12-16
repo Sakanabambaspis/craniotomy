@@ -6,15 +6,17 @@ Round trip:          x -> verbalizer caption -> x_hat -> probe decode -> board.
 Baselines:           train mean (FVE = 0), ridge from the one-hot board.
 Test games are opened once, here, after best-on-val is fixed.
 """
-import argparse, json, math, os, time
+import argparse, json, math, os, sys, time
 import numpy as np
 import torch
 import torch.nn as nn
 
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
 from model import Verbalizer, QWEN
 from caption_lib import board_to_caption, caption_to_claims, BLANK, MAT_RE
 
-RUN = '../results/run2000'
+RUN = os.environ.get('CRANIOTOMY_RUN', os.path.normpath(os.path.join(HERE, '..', 'results', 'run2000')))
 TARGET_MODULES = ['q_proj', 'k_proj', 'v_proj', 'o_proj', 'gate_proj', 'up_proj', 'down_proj']
 
 
@@ -125,7 +127,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--data', default='sft_data')
     ap.add_argument('--out', default='runs/ar_sft')
-    ap.add_argument('--av_ckpt', default='runs/av_sft/best')
+    ap.add_argument('--av_ckpt', default='runs/clean50k/best')
     ap.add_argument('--av_model', default=QWEN)
     ap.add_argument('--tiny', action='store_true')
     ap.add_argument('--model', default=QWEN)

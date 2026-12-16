@@ -7,12 +7,24 @@
 #SBATCH --mem=0
 #SBATCH --time=03:00:00
 #SBATCH --job-name=labels
-#SBATCH --output=$CRANIOTOMY_ROOT/craniotomy/logs/%x_%j.log
+#SBATCH --output=logs/%x_%j.log
 
 set -ex
-rm -f $CRANIOTOMY_ROOT/craniotomy/exp/results/run2000/labels_move_part*.npz $CRANIOTOMY_ROOT/craniotomy/exp/results/run2000/labels_move.npz
-export PYTHONPATH=$CRANIOTOMY_ROOT/craniotomy/pylib   # python-chess
-PY=$CRANIOTOMY_ROOT/envs/verl3090/bin/python
-cd $CRANIOTOMY_ROOT/craniotomy/exp
+ROOT="${CRANIOTOMY_ROOT:-}"
+if [ -z "$ROOT" ]; then
+  if [ -n "${SLURM_SUBMIT_DIR:-}" ] && git -C "$SLURM_SUBMIT_DIR" rev-parse --show-toplevel >/dev/null 2>&1; then
+    ROOT="$(git -C "$SLURM_SUBMIT_DIR" rev-parse --show-toplevel)"
+  elif [ -f "${SLURM_SUBMIT_DIR:-$PWD}/exp/sft/train.py" ]; then
+    ROOT="${SLURM_SUBMIT_DIR:-$PWD}"
+  elif [ -f "${SLURM_SUBMIT_DIR:-$PWD}/train.py" ]; then
+    ROOT="$(cd "${SLURM_SUBMIT_DIR:-$PWD}/../.." && pwd)"
+  else
+    ROOT="${SLURM_SUBMIT_DIR:-$PWD}"
+  fi
+fi
+rm -f "$ROOT/exp/results/run2000/labels_move_part"*.npz "$ROOT/exp/results/run2000/labels_move.npz"
+export PYTHONPATH="${PYTHONPATH:-}"
+PY="${PYTHON:-python3}"
+cd "$ROOT/exp"
 $PY harvest_labels.py --part subject --workers 4 --threads 2 --rows results/run2000/labels_rows_requested.npy
 echo JOB_DONE

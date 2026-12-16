@@ -85,7 +85,7 @@ D['constant'] = [b['precision'] for b in g['constant_start_reference']['by_move'
 D['probe_ref'] = [b['precision'] for b in g['probe_caption_reference']['by_move']]
 D['probe_ref_overall'] = g['probe_caption_reference']['assertion_precision']
 # 16 test positions, truth captions through the frozen reconstructor, with and without
-# the final period that clip() used to strip (docs/consultation-response.md, section 3)
+# the final period that clip() used to strip
 D['period'] = L(os.path.join(RC, 'recon_period_check.json'))
 
 import sys

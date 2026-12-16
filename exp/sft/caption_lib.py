@@ -97,10 +97,13 @@ def caption_to_claims(text):
 
 
 if __name__ == '__main__':
-    import chess
+    import os, sys
     rng = np.random.default_rng(0)
     # round-trip on real label boards from the frozen run
-    Y = np.load('./exp/results/run2000/Y.npy')
+    y_path = sys.argv[1] if len(sys.argv) > 1 else os.path.join(
+        os.path.dirname(os.path.abspath(__file__)), '..', 'results', 'run2000', 'Y.npy'
+    )
+    Y = np.load(y_path)
     idx = rng.choice(len(Y), 5000, replace=False)
     bad = 0
     for i in idx:

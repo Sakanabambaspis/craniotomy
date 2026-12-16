@@ -13,7 +13,7 @@ import numpy as np
 from caption_lib import board_to_caption
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-RUN = os.path.join(HERE, '..', 'results', 'run2000')
+RUN = os.environ.get('CRANIOTOMY_RUN', os.path.normpath(os.path.join(HERE, '..', 'results', 'run2000')))
 import sys
 LAYER = int(os.environ.get('CAP_LAYER', '5'))
 OUT = os.path.join(HERE, 'sft_data_v2' + ('' if LAYER == 5 else f'_l{LAYER}'))

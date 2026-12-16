@@ -2,9 +2,11 @@
 The report may only contain numbers that pass through here (traceability rule)."""
 import json, os, sys
 
-RUN = sys.argv[1] if len(sys.argv) > 1 else 'results/run2000'
-CTRL = sys.argv[2] if len(sys.argv) > 2 else 'results/run_randominit'
-OUT = 'report'
+HERE = os.path.dirname(os.path.abspath(__file__))
+EXP = os.path.dirname(HERE)
+RUN = sys.argv[1] if len(sys.argv) > 1 else os.path.join(EXP, 'results', 'run2000')
+CTRL = sys.argv[2] if len(sys.argv) > 2 else os.path.join(EXP, 'results', 'run_randominit')
+OUT = HERE
 os.makedirs(f'{OUT}/tables', exist_ok=True)
 
 m = json.load(open(f'{RUN}/metrics.json'))
